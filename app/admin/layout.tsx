@@ -4,7 +4,7 @@ import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, FileText, Users, LogOut, Shield } from "lucide-react";
+import { LayoutDashboard, FileText, Users, LogOut, Shield, Bot } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const navItems = [
@@ -57,6 +57,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         <div className="p-4 border-t border-white/10">
+          <Link
+            href="/hire"
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 mb-2 text-sm font-medium text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <Bot size={18} /> AI Interviewer
+          </Link>
+
           <div className="flex items-center gap-3 px-3 py-2 mb-1">
             <div className="w-8 h-8 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-300 font-semibold text-xs shrink-0">
               {initials}

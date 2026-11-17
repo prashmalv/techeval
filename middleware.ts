@@ -20,5 +20,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/candidate/:path*", "/admin/:path*"],
+  matcher: ["/candidate/:path*", "/admin/:path*", "/hire/:path*", "/onboarding"],
 };

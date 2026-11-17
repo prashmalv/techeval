@@ -25,11 +25,11 @@ enum JobRole {
 }
 
 enum ExperienceLevel {
-  INTERN       // 0–1 yr
-  JUNIOR       // 1–3 yr
-  MID          // 3–5 yr
-  SENIOR       // 5–8 yr
-  STAFF        // 8+ yr
+  INTERN // 0–1 yr
+  JUNIOR // 1–3 yr
+  MID // 3–5 yr
+  SENIOR // 5–8 yr
+  STAFF // 8+ yr
 }
 
 enum ApplicationStatus {
@@ -58,30 +58,37 @@ model User {
   updatedAt    DateTime      @updatedAt
   applications Application[]
 
+  memberships     Membership[]
+  createdOrgs     Organization[]   @relation("OrgCreator")
+  createdJobs     Job[]            @relation("JobCreator")
+  aiInterviewers  AIInterviewer[]  @relation("InterviewerCreator")
+  sentInvites     OrgInvite[]      @relation("InviteSender")
+  creditPurchases CreditPurchase[] @relation("PurchaseCreator")
+
   @@index([email])
 }
 
 model Application {
-  id                String            @id @default(cuid())
-  userId            String
-  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  jobRole           JobRole
-  experienceLevel   ExperienceLevel
-  yearsExperience   Float
-  currentCompany    String?
-  currentTitle      String?
-  linkedinUrl       String?
-  portfolioUrl      String?
-  professionalSummary String?         @db.Text
-  resumeUrl         String?
-  resumeFileName    String?
-  status            ApplicationStatus @default(DRAFT)
-  answers           Answer[]
-  evaluation        Evaluation?
-  assignedQuestions Json?
-  submittedAt       DateTime?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id                  String            @id @default(cuid())
+  userId              String
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobRole             JobRole
+  experienceLevel     ExperienceLevel
+  yearsExperience     Float
+  currentCompany      String?
+  currentTitle        String?
+  linkedinUrl         String?
+  portfolioUrl        String?
+  professionalSummary String?           @db.Text
+  resumeUrl           String?
+  resumeFileName      String?
+  status              ApplicationStatus @default(DRAFT)
+  answers             Answer[]
+  evaluation          Evaluation?
+  assignedQuestions   Json?
+  submittedAt         DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   @@unique([userId, jobRole])
   @@index([status])
@@ -90,57 +97,472 @@ model Application {
 }
 
 model Answer {
-  id              String      @id @default(cuid())
-  applicationId   String
-  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  questionId      String
-  questionType    QuestionType
-  questionTitle   String
-  content         String      @db.Text
-  language        String?
-  diagramUrl      String?
+  id               String       @id @default(cuid())
+  applicationId    String
+  application      Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  questionId       String
+  questionType     QuestionType
+  questionTitle    String
+  content          String       @db.Text
+  language         String?
+  diagramUrl       String?
   timeTakenSeconds Int?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
   @@unique([applicationId, questionId])
   @@index([applicationId])
 }
 
 model Evaluation {
-  id                   String      @id @default(cuid())
-  applicationId        String      @unique
-  application          Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  id            String      @id @default(cuid())
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
-  overallScore         Float
-  technicalScore       Float
-  practicalScore       Float
-  communicationScore   Float
-  systemThinkingScore  Float
+  overallScore        Float
+  technicalScore      Float
+  practicalScore      Float
+  communicationScore  Float
+  systemThinkingScore Float
 
-  aiUsageLikelihood    Float
-  aiUsageAnalysis      String      @db.Text
-  redFlags             String[]
-  crossQuestionNotes   String?     @db.Text
+  aiUsageLikelihood  Float
+  aiUsageAnalysis    String   @db.Text
+  redFlags           String[]
+  crossQuestionNotes String?  @db.Text
 
-  questionEvaluations  Json
-  recommendation       String
-  keyStrengths         String[]
-  keyConcerns          String[]
+  questionEvaluations     Json
+  recommendation          String
+  keyStrengths            String[]
+  keyConcerns             String[]
   suggestedCrossQuestions String[]
 
-  summary              String      @db.Text
-  evaluatedAt          DateTime    @default(now())
-  evaluatedBy          String      @default("claude-3-5-sonnet")
+  summary     String   @db.Text
+  evaluatedAt DateTime @default(now())
+  evaluatedBy String   @default("claude-3-5-sonnet")
 
   @@index([applicationId])
 }
 
 model AdminNotification {
-  id              String   @id @default(cuid())
-  applicationId   String
-  hrEmail         String
-  sentAt          DateTime @default(now())
-  emailSubject    String
-  emailBody       String   @db.Text
+  id            String   @id @default(cuid())
+  applicationId String
+  hrEmail       String
+  sentAt        DateTime @default(now())
+  emailSubject  String
+  emailBody     String   @db.Text
+}
+
+// ─────────────────────────────────────────────────────────────
+// AI Interviewer — multi-tenant live interview domain
+// ─────────────────────────────────────────────────────────────
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  RECRUITER
+  VIEWER
+}
+
+enum MemberStatus {
+  ACTIVE
+  PENDING
+  SUSPENDED
+}
+
+enum JobStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  CLOSED
+}
+
+enum JobLevel {
+  INTERN
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+  PRINCIPAL
+  EXECUTIVE
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum InterviewerStyle {
+  SCREENING
+  TECHNICAL
+  MANAGERIAL
+  HR
+}
+
+enum InterviewStatus {
+  DRAFT
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  EXPIRED
+  CANCELLED
+  NO_SHOW
+}
+
+enum HireRecommendation {
+  STRONG_HIRE
+  HIRE
+  BORDERLINE
+  NO_HIRE
+  STRONG_NO_HIRE
+}
+
+enum ProctorEventType {
+  PERIODIC_SCREENSHOT
+  NO_FACE
+  FACE_NOT_CLEAR
+  MULTIPLE_FACES
+  MULTIPLE_VOICES
+  NO_AUDIO
+  TAB_SWITCH
+  WINDOW_BLUR
+  FULLSCREEN_EXIT
+  COPY_PASTE
+}
+
+enum MessageRole {
+  INTERVIEWER
+  CANDIDATE
+  SYSTEM
+}
+
+enum InviteChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum DeliveryStatus {
+  SENT
+  FAILED
+}
+
+enum CreditReason {
+  PURCHASE
+  INTERVIEW_USAGE
+  REFUND
+  ADJUSTMENT
+  SIGNUP_BONUS
+}
+
+model Organization {
+  id            String   @id @default(cuid())
+  name          String
+  slug          String   @unique
+  createdById   String
+  createdBy     User     @relation("OrgCreator", fields: [createdById], references: [id])
+  creditBalance Float    @default(0)
+  billingEmail  String?
+  gstin         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships     Membership[]
+  invites         OrgInvite[]
+  jobs            Job[]
+  applicants      Applicant[]
+  aiInterviewers  AIInterviewer[]
+  interviews      Interview[]
+  creditLedger    CreditLedger[]
+  creditPurchases CreditPurchase[]
+
+  @@index([slug])
+}
+
+model Membership {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      OrgRole      @default(RECRUITER)
+  status    MemberStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([orgId, userId])
+  @@index([userId])
+}
+
+model OrgInvite {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email       String
+  role        OrgRole      @default(RECRUITER)
+  token       String       @unique
+  invitedById String
+  invitedBy   User         @relation("InviteSender", fields: [invitedById], references: [id])
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@unique([orgId, email])
+  @@index([token])
+}
+
+model AIInterviewer {
+  id          String           @id @default(cuid())
+  orgId       String
+  org         Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name        String
+  headline    String
+  style       InterviewerStyle @default(TECHNICAL)
+  avatarUrl   String?
+  // Azure Neural TTS voice, e.g. "en-IN-NeerjaNeural"
+  voice       String           @default("en-IN-NeerjaNeural")
+  locale      String           @default("en-IN")
+  persona     String           @db.Text
+  greeting    String?          @db.Text
+  isActive    Boolean          @default(true)
+  createdById String
+  createdBy   User             @relation("InterviewerCreator", fields: [createdById], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  rounds     InterviewRound[]
+  interviews Interview[]
+
+  @@index([orgId, isActive])
+}
+
+model Job {
+  id             String       @id @default(cuid())
+  orgId          String
+  org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  title          String
+  industry       String?
+  level          JobLevel     @default(MID)
+  type           JobType      @default(FULL_TIME)
+  minExperience  Float        @default(0)
+  maxExperience  Float        @default(0)
+  requiredSkills String[]
+  description    String       @db.Text
+  openings       Int          @default(1)
+  status         JobStatus    @default(ACTIVE)
+  createdById    String
+  createdBy      User         @relation("JobCreator", fields: [createdById], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  rounds     InterviewRound[]
+  applicants JobApplicant[]
+  interviews Interview[]
+
+  @@index([orgId, status])
+  @@index([orgId, createdAt])
+}
+
+model InterviewRound {
+  id               String         @id @default(cuid())
+  jobId            String
+  job              Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  name             String
+  sequence         Int            @default(1)
+  durationMinutes  Int            @default(15)
+  mustHaveSkills   String[]
+  goodToHaveSkills String[]
+  questionGuidance String?        @db.Text
+  aiInterviewerId  String?
+  aiInterviewer    AIInterviewer? @relation(fields: [aiInterviewerId], references: [id], onDelete: SetNull)
+  isArchived       Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  interviews Interview[]
+
+  @@index([jobId, isArchived])
+}
+
+model Applicant {
+  id             String       @id @default(cuid())
+  orgId          String
+  org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name           String
+  email          String
+  countryCode    String       @default("+91")
+  phone          String?
+  resumeUrl      String?
+  resumeFileName String?
+  // Structured resume extraction: { skills[], totalExperienceYears, currentTitle, ... }
+  parsedResume   Json?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  jobs       JobApplicant[]
+  interviews Interview[]
+
+  @@unique([orgId, email])
+  @@index([orgId, createdAt])
+}
+
+model JobApplicant {
+  id             String    @id @default(cuid())
+  jobId          String
+  job            Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicantId    String
+  applicant      Applicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  // 0–100 resume-vs-JD match, null until the resume is parsed
+  relevancyScore Float?
+  relevancyNotes String?   @db.Text
+  appliedAt      DateTime  @default(now())
+
+  @@unique([jobId, applicantId])
+  @@index([applicantId])
+}
+
+model Interview {
+  id              String         @id @default(cuid())
+  orgId           String
+  org             Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  jobId           String
+  job             Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  roundId         String
+  round           InterviewRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  applicantId     String
+  applicant       Applicant      @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  aiInterviewerId String?
+  aiInterviewer   AIInterviewer? @relation(fields: [aiInterviewerId], references: [id], onDelete: SetNull)
+
+  // Candidate joins via /live/<accessToken>; unusable after expiresAt
+  accessToken     String          @unique
+  scheduledAt     DateTime
+  expiresAt       DateTime
+  status          InterviewStatus @default(SCHEDULED)
+  startedAt       DateTime?
+  endedAt         DateTime?
+  durationSeconds Int?
+  creditsUsed     Float           @default(0)
+  videoUrl        String?
+  audioUrl        String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  messages      InterviewMessage[]
+  proctorEvents ProctoringEvent[]
+  evaluation    InterviewEvaluation?
+  inviteLogs    InviteLog[]
+  creditLedger  CreditLedger[]
+
+  @@index([orgId, status])
+  @@index([jobId])
+  @@index([applicantId])
+  @@index([accessToken])
+}
+
+model InterviewMessage {
+  id          String      @id @default(cuid())
+  interviewId String
+  interview   Interview   @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  role        MessageRole
+  content     String      @db.Text
+  sequence    Int
+  // Which round skill this turn was probing, for skill-wise scoring
+  skillKey    String?
+  spokenAt    DateTime    @default(now())
+
+  @@unique([interviewId, sequence])
+  @@index([interviewId])
+}
+
+model ProctoringEvent {
+  id            String           @id @default(cuid())
+  interviewId   String
+  interview     Interview        @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  type          ProctorEventType
+  // 1 = informational, 2 = warning, 3 = serious
+  severity      Int              @default(1)
+  detail        String?          @db.Text
+  screenshotUrl String?
+  occurredAt    DateTime         @default(now())
+
+  @@index([interviewId, type])
+}
+
+model InterviewEvaluation {
+  id          String    @id @default(cuid())
+  interviewId String    @unique
+  interview   Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  overallScore       Float
+  communicationScore Float
+  // [{ skill, kind: "MUST" | "GOOD", score, notes }]
+  skillScores        Json
+  // [{ question, response, verdict, notes }]
+  questionAnalysis   Json
+  strengths          String[]
+  areasForGrowth     String[]
+  summary            String             @db.Text
+  recommendation     HireRecommendation
+
+  cheatingDetected  Boolean @default(false)
+  proctoringSummary String  @db.Text
+
+  evaluatedAt DateTime @default(now())
+  model       String   @default("claude-opus-5")
+
+  @@index([recommendation])
+}
+
+model InviteLog {
+  id          String         @id @default(cuid())
+  interviewId String
+  interview   Interview      @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  channel     InviteChannel  @default(EMAIL)
+  toAddress   String
+  subject     String?
+  status      DeliveryStatus @default(SENT)
+  error       String?        @db.Text
+  sentAt      DateTime       @default(now())
+
+  @@index([interviewId, sentAt])
+}
+
+model CreditLedger {
+  id           String       @id @default(cuid())
+  orgId        String
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  // Negative for usage, positive for purchases/refunds
+  delta        Float
+  balanceAfter Float
+  reason       CreditReason
+  interviewId  String?
+  interview    Interview?   @relation(fields: [interviewId], references: [id], onDelete: SetNull)
+  note         String?
+  createdAt    DateTime     @default(now())
+
+  @@index([orgId, createdAt])
+}
+
+model CreditPurchase {
+  id           String       @id @default(cuid())
+  orgId        String
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  packName     String
+  packCredits  Int
+  quantity     Int
+  unitPriceInr Float
+  discountPct  Float        @default(0)
+  subtotalInr  Float
+  cgstInr      Float
+  sgstInr      Float
+  totalInr     Float
+  creditsAdded Float
+  invoiceNo    String?      @unique
+  createdById  String
+  createdBy    User         @relation("PurchaseCreator", fields: [createdById], references: [id])
+  createdAt    DateTime     @default(now())
+
+  @@index([orgId, createdAt])
 }

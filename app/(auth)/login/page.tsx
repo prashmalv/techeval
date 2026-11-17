@@ -43,12 +43,14 @@ function LoginForm() {
         return;
       }
 
-      const res = await fetch("/api/auth/session");
-      const session = await res.json();
-      if (session?.user?.role === "ADMIN") {
-        router.push("/admin");
-      } else {
+      // An explicit callbackUrl (e.g. from an invite link) always wins;
+      // otherwise the server decides based on org membership.
+      if (searchParams.get("callbackUrl")) {
         router.push(callbackUrl);
+      } else {
+        const res = await fetch("/api/auth/landing");
+        const { path } = await res.json();
+        router.push(path ?? callbackUrl);
       }
       router.refresh();
     } finally {

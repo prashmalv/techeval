@@ -58,6 +58,58 @@ export async function uploadDiagram(
   return blockBlobClient.url;
 }
 
+/** Stores an applicant's resume under the org, so blobs stay tenant-partitioned. */
+export async function uploadApplicantResume(
+  file: Buffer,
+  fileName: string,
+  orgId: string,
+  contentType: string
+): Promise<string> {
+  const containerName =
+    process.env.AZURE_STORAGE_CONTAINER_RESUMES || "rlai-resumes";
+  const containerClient = getContainerClient(containerName);
+  await containerClient.createIfNotExists();
+
+  const safeName = fileName.replace(/[^\w.\-]/g, "_");
+  const blobName = `orgs/${orgId}/applicants/${Date.now()}-${safeName}`;
+  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+
+  await blockBlobClient.upload(file, file.length, {
+    blobHTTPHeaders: { blobContentType: contentType },
+    metadata: { orgId, originalName: fileName, uploadedAt: new Date().toISOString() },
+  });
+
+  return blockBlobClient.url;
+}
+
+/**
+ * Stores a proctoring artifact (periodic screenshot, flagged frame, or the
+ * session recording) for one interview.
+ */
+export async function uploadInterviewArtifact(
+  file: Buffer,
+  fileName: string,
+  orgId: string,
+  interviewId: string,
+  contentType: string
+): Promise<string> {
+  const containerName =
+    process.env.AZURE_STORAGE_CONTAINER_INTERVIEWS || "rlai-interviews";
+  const containerClient = getContainerClient(containerName);
+  await containerClient.createIfNotExists();
+
+  const safeName = fileName.replace(/[^\w.\-]/g, "_");
+  const blobName = `orgs/${orgId}/interviews/${interviewId}/${Date.now()}-${safeName}`;
+  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+
+  await blockBlobClient.upload(file, file.length, {
+    blobHTTPHeaders: { blobContentType: contentType },
+    metadata: { orgId, interviewId, uploadedAt: new Date().toISOString() },
+  });
+
+  return blockBlobClient.url;
+}
+
 export async function generateSasUrl(
   blobUrl: string,
   expiresInMinutes = 60
