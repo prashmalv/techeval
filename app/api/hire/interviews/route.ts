@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { requireOrg } from "@/lib/org";
-import { checkCredits } from "@/lib/credits";
+import { checkCredits, creditsForRound } from "@/lib/credits";
 import { sendInterviewInvite } from "@/lib/email/interview";
 import {
   generateToken,
@@ -20,6 +20,11 @@ const scheduleSchema = z.object({
   /** Overrides the interviewer configured on the round. */
   aiInterviewerId: z.string().optional().or(z.literal("")),
   sendInvite: z.boolean().default(true),
+  /**
+   * Also assign every later round of this job to the same candidates. They get
+   * one email and one link, and move to the next round as each one finishes.
+   */
+  includeLaterRounds: z.boolean().default(false),
 });
 
 export async function GET(req: NextRequest) {
@@ -151,15 +156,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const laterRounds = data.includeLaterRounds
+      ? await prisma.interviewRound.findMany({
+          where: { jobId: round.jobId, isArchived: false, sequence: { gt: round.sequence } },
+          orderBy: { sequence: "asc" },
+        })
+      : [];
+
+    const missingInterviewer = laterRounds.find((r) => r.type === "AI_INTERVIEW" && !r.aiInterviewerId);
+    if (missingInterviewer) {
+      return NextResponse.json(
+        { error: `"${missingInterviewer.name}" has no AI interviewer assigned. Assign one on that round first.` },
+        { status: 400 }
+      );
+    }
+
     const credits = await checkCredits(
       ctx.orgId,
       round.durationMinutes,
       round.type,
       applicantLinks.length
     );
-    const totalRequired = credits.required;
+    const laterCredits = laterRounds.reduce(
+      (sum, r) => sum + creditsForRound(r.durationMinutes, r.type) * applicantLinks.length,
+      0
+    );
+    const totalRequired = Math.round((credits.required + laterCredits) * 100) / 100;
 
-    if (!credits.ok) {
+    if (!credits.unlimited && credits.balance < totalRequired) {
       return NextResponse.json(
         {
           error: `Not enough credits. Scheduling ${applicantLinks.length} ${isWritten ? "written round(s)" : `interview(s) of ${round.durationMinutes} min`} needs ${totalRequired} credits, but only ${credits.balance} are available.`,
@@ -202,6 +226,35 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      // Later rounds share the slot and expiry; the candidate reaches them from
+      // the first round's completion screen (or their dashboard).
+      for (const later of laterRounds) {
+        const alreadyOpen = await prisma.interview.findFirst({
+          where: {
+            roundId: later.id,
+            applicantId: link.applicantId,
+            status: { in: ["SCHEDULED", "IN_PROGRESS"] },
+          },
+          select: { id: true },
+        });
+        if (alreadyOpen) continue;
+
+        await prisma.interview.create({
+          data: {
+            orgId: ctx.orgId,
+            jobId: round.jobId,
+            roundId: later.id,
+            applicantId: link.applicantId,
+            aiInterviewerId: later.type === "WRITTEN" ? null : later.aiInterviewerId,
+            accessToken: generateToken(),
+            scheduledAt: data.scheduledAt,
+            expiresAt,
+            status: "SCHEDULED",
+            ...(later.type === "WRITTEN" ? { written: { create: {} } } : {}),
+          },
+        });
+      }
+
       const joinUrl = interviewJoinUrl(accessToken, round.type);
       let inviteSent = false;
       let inviteError: string | undefined;
@@ -219,6 +272,12 @@ export async function POST(req: NextRequest) {
           scheduledAt: data.scheduledAt,
           expiresAt,
           joinUrl,
+          laterRounds: laterRounds.map((r) => ({
+            name: r.name,
+            type: r.type,
+            durationMinutes: r.durationMinutes,
+            questionCount: r.questionCount,
+          })),
         });
 
         inviteSent = result.ok;

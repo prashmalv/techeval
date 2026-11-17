@@ -27,7 +27,7 @@ export default function LiveClient(props: LiveProps) {
   const [stream, setStream] = useState<MediaStream | null>(null);
 
   if (phase === "done") {
-    return <Completed candidateName={props.candidateName} orgName={props.orgName} />;
+    return <Completed token={props.token} candidateName={props.candidateName} orgName={props.orgName} />;
   }
 
   if (phase === "interview" && stream) {

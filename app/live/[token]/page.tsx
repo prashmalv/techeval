@@ -6,6 +6,8 @@ import { resolveLiveSession } from "@/lib/live/session";
 import { buildInterviewerContext } from "@/lib/live/context";
 import LiveClient from "./LiveClient";
 import { resolveAvatar } from "@/lib/avatars";
+import { findNextRound } from "@/lib/next-round";
+import NextRoundCta from "@/app/_components/NextRoundCta";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ export default async function LiveInterviewPage({ params }: { params: { token: s
           <p className="text-sm text-slate-500 mt-2 max-w-sm mx-auto leading-relaxed">
             {result.message}
           </p>
+          {positive && <NextRoundCta token={params.token} initial={await findNextRound(params.token)} />}
         </div>
       </Shell>
     );

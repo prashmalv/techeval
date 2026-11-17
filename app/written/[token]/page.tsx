@@ -5,6 +5,8 @@ import { resolveLiveSession } from "@/lib/live/session";
 import { pastDeadline, SUBMIT_GRACE_SECONDS, writtenDeadline } from "@/lib/written/access";
 import { finaliseWritten } from "@/lib/written/service";
 import WrittenClient from "./WrittenClient";
+import { findNextRound } from "@/lib/next-round";
+import NextRoundCta from "@/app/_components/NextRoundCta";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -32,6 +34,7 @@ export default async function WrittenRoundPage({ params }: { params: { token: st
               ? "You have already submitted this round. Thank you!"
               : result.message}
           </p>
+          {positive && <NextRoundCta token={params.token} initial={await findNextRound(params.token)} />}
         </div>
       </Shell>
     );

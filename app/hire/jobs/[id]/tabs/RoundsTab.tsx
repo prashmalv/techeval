@@ -247,6 +247,7 @@ export default function RoundsTab({ job, rounds, interviewers, applicants, credi
           open
           onClose={() => setScheduleRound(null)}
           round={scheduleRound}
+          laterRounds={active.filter((r) => r.sequence > scheduleRound.sequence)}
           applicants={applicants}
           interviewers={interviewers}
           creditBalance={creditBalance}

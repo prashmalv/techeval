@@ -6,13 +6,20 @@ import { format } from "date-fns";
 import { AlertTriangle, Check, Copy, Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import Modal from "../../../_components/Modal";
-import { INTERVIEWER_STYLE_CONFIG, MINUTES_PER_CREDIT, WRITTEN_ROUND_CREDITS } from "@/types/interview";
+import {
+  INTERVIEWER_STYLE_CONFIG,
+  MINUTES_PER_CREDIT,
+  ROUND_TYPE_CONFIG,
+  WRITTEN_ROUND_CREDITS,
+} from "@/types/interview";
 import type { ApplicantView, InterviewerOption, RoundView } from "../types";
 
 interface Props {
   open: boolean;
   onClose: () => void;
   round: RoundView;
+  /** Active rounds after this one, which can be assigned in the same go. */
+  laterRounds: RoundView[];
   applicants: ApplicantView[];
   interviewers: InterviewerOption[];
   creditBalance: number;
@@ -41,6 +48,7 @@ export default function ScheduleInterviewModal({
   open,
   onClose,
   round,
+  laterRounds,
   applicants,
   interviewers,
   creditBalance,
@@ -53,10 +61,15 @@ export default function ScheduleInterviewModal({
   const [validityHours, setValidityHours] = useState(72);
   const [aiInterviewerId, setAiInterviewerId] = useState(round.aiInterviewer?.id ?? "");
   const [sendInvite, setSendInvite] = useState(true);
+  const [includeLater, setIncludeLater] = useState(laterRounds.length > 0);
   const [saving, setSaving] = useState(false);
   const [results, setResults] = useState<ScheduledResult[] | null>(null);
 
-  const creditsEach = isWritten ? WRITTEN_ROUND_CREDITS : round.durationMinutes / MINUTES_PER_CREDIT;
+  const creditsFor = (r: RoundView) =>
+    r.type === "WRITTEN" ? WRITTEN_ROUND_CREDITS : r.durationMinutes / MINUTES_PER_CREDIT;
+  const assignedRounds = includeLater ? [round, ...laterRounds] : [round];
+  const creditsEach = assignedRounds.reduce((sum, r) => sum + creditsFor(r), 0);
+  const laterNeedsInterviewer = includeLater && laterRounds.some((r) => r.type === "AI_INTERVIEW" && !r.aiInterviewer);
   const creditsTotal = useMemo(
     () => Math.round(creditsEach * selected.length * 100) / 100,
     [creditsEach, selected.length]
@@ -88,6 +101,7 @@ export default function ScheduleInterviewModal({
           validityHours,
           aiInterviewerId,
           sendInvite,
+          includeLaterRounds: includeLater,
         }),
       });
 
@@ -330,6 +344,32 @@ export default function ScheduleInterviewModal({
         </div>
         )}
 
+        {laterRounds.length > 0 && (
+          <label className="flex items-start gap-2.5 cursor-pointer rounded-lg border border-indigo-100 bg-indigo-50/50 px-3.5 py-3">
+            <input
+              type="checkbox"
+              checked={includeLater}
+              onChange={(e) => setIncludeLater(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span className="text-sm text-slate-700">
+              Also assign the later rounds — one link for the candidate
+              <span className="block text-xs text-slate-500 mt-0.5">
+                {laterRounds
+                  .map((r) => `${r.name} (${ROUND_TYPE_CONFIG[r.type].short})`)
+                  .join(" · ")}
+                . The candidate gets a single email and link, and moves to the next round
+                automatically as each one finishes.
+              </span>
+              {laterNeedsInterviewer && (
+                <span className="block text-xs text-amber-600 mt-1">
+                  A later AI round has no interviewer assigned — set one on that round first.
+                </span>
+              )}
+            </span>
+          </label>
+        )}
+
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input
             type="checkbox"
@@ -354,7 +394,8 @@ export default function ScheduleInterviewModal({
         >
           <div className="flex items-center justify-between text-sm">
             <span className="text-slate-600">
-              {selected.length} interview(s) × {creditsEach.toFixed(2)} credits
+              {selected.length} candidate(s) × {assignedRounds.length} round(s) ·{" "}
+              {creditsEach.toFixed(2)} credits each
             </span>
             <span className="font-semibold text-slate-900">{creditsTotal.toFixed(2)} credits</span>
           </div>
@@ -383,7 +424,8 @@ export default function ScheduleInterviewModal({
               saving ||
               selected.length === 0 ||
               notEnoughCredits ||
-              needsInterviewer
+              needsInterviewer ||
+              laterNeedsInterviewer
             }
             className="btn-primary"
           >

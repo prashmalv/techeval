@@ -56,6 +56,13 @@ export interface InterviewInviteParams {
   scheduledAt: Date;
   expiresAt: Date;
   joinUrl: string;
+  /** Rounds that follow this one on the same link, in order. */
+  laterRounds?: {
+    name: string;
+    type: "AI_INTERVIEW" | "WRITTEN";
+    durationMinutes: number;
+    questionCount: number;
+  }[];
 }
 
 export interface SendResult {
@@ -88,12 +95,38 @@ export async function sendInterviewInvite(
   params: InterviewInviteParams
 ): Promise<SendResult> {
   const written = params.roundType === "WRITTEN";
-  const subject = `${params.orgName}: Your ${params.roundName} for ${params.jobTitle}`;
+  const later = params.laterRounds ?? [];
+  const multi = later.length > 0;
+  const subject = multi
+    ? `${params.orgName}: Your interview rounds for ${params.jobTitle}`
+    : `${params.orgName}: Your ${params.roundName} for ${params.jobTitle}`;
+  const allRounds = [
+    {
+      name: params.roundName,
+      type: params.roundType ?? "AI_INTERVIEW",
+      durationMinutes: params.durationMinutes,
+      questionCount: params.questionCount ?? 3,
+    },
+    ...later,
+  ];
+  const describe = (r: (typeof allRounds)[number]) =>
+    r.type === "WRITTEN"
+      ? `written case study — ${r.questionCount} question(s), ${r.durationMinutes} minutes`
+      : `AI voice interview — about ${r.durationMinutes} minutes, camera and microphone on`;
+  const hasWritten = allRounds.some((r) => r.type === "WRITTEN");
+  const hasVoice = allRounds.some((r) => r.type === "AI_INTERVIEW");
   const portal = portalUrl();
   const when = format(params.scheduledAt, "EEEE, d MMMM yyyy 'at' h:mm a");
   const until = format(params.expiresAt, "d MMM yyyy, h:mm a");
 
-  const checklist = written
+  const multiChecklist = `
+      ${hasVoice ? `<li>For the AI interview: use a laptop with Chrome, Edge or Safari, allow camera and microphone, and sit alone in a quiet, well-lit room. A photo is taken at the start to confirm your identity; another person on camera or another voice prompting you is flagged.</li>` : ""}
+      ${hasWritten ? `<li>For the written round: type, paste from your own draft, or upload a PDF/Word file. Using ChatGPT or any other AI tool is not allowed — answers are analysed for AI-generated content and this affects your score.</li>` : ""}
+      <li>Keep about ${allRounds.reduce((m, r) => m + r.durationMinutes, 0) + 10} minutes free to finish all rounds in one sitting.</li>`;
+
+  const checklist = multi
+    ? multiChecklist
+    : written
     ? `
       <li>You will get ${params.questionCount ?? 3} case-study question(s) based on the role and your experience, and ${params.durationMinutes} minutes to answer once you start.</li>
       <li>Type your answers, paste them from your own draft, or upload a PDF/Word document.</li>
@@ -108,16 +141,22 @@ export async function sendInterviewInvite(
 
   const body = `
     <p>Hi ${esc(params.candidateName)},</p>
-    <p>You have been invited to ${written ? "a written case-study round" : "an AI-led interview"} for the <strong>${esc(params.jobTitle)}</strong> role at ${esc(params.orgName)}.</p>
+    <p>You have been invited to ${multi ? `${allRounds.length} assessment rounds` : written ? "a written case-study round" : "an AI-led interview"} for the <strong>${esc(params.jobTitle)}</strong> role at ${esc(params.orgName)}.</p>
+    ${
+      multi
+        ? `<p>All rounds use the single link below. When you finish one round, the next one opens automatically.</p>
+    <ol class="checklist">${allRounds.map((r, i) => `<li><strong>Round ${i + 1}: ${esc(r.name)}</strong> — ${describe(r)}</li>`).join("")}</ol>`
+        : ""
+    }
 
     <div class="meta">
-      <div><strong>Round:</strong> ${esc(params.roundName)}</div>
+      ${multi ? "" : `<div><strong>Round:</strong> ${esc(params.roundName)}</div>`}
       <div><strong>${written ? "Available from" : "Scheduled for"}:</strong> ${when}</div>
-      <div><strong>${written ? "Time to answer" : "Duration"}:</strong> about ${params.durationMinutes} minutes</div>
+      ${multi ? "" : `<div><strong>${written ? "Time to answer" : "Duration"}:</strong> about ${params.durationMinutes} minutes</div>`}
       <div><strong>Link valid until:</strong> ${until}</div>
     </div>
 
-    <a href="${params.joinUrl}" class="cta">${written ? "Open the case study" : "Join the interview"}</a>
+    <a href="${params.joinUrl}" class="cta">${multi ? "Start Round 1" : written ? "Open the case study" : "Join the interview"}</a>
 
     <p style="margin-top:14px;font-size:13px;color:#475569;">You can also sign in to the candidate portal with this email address (<strong>${esc(params.to)}</strong>) to see and complete all your rounds in one place: <a href="${portal}">${portal}</a></p>
 
@@ -133,11 +172,11 @@ export async function sendInterviewInvite(
       from: FROM,
       to: params.to,
       subject,
-      html: shell(`${written ? "Case study" : "Interview invitation"} — ${esc(params.jobTitle)}`, body),
+      html: shell(`${multi ? "Interview rounds" : written ? "Case study" : "Interview invitation"} — ${esc(params.jobTitle)}`, body),
       text: `Hi ${params.candidateName},
 
-You have been invited to ${written ? "a written case-study round" : "an AI-led interview"} for the ${params.jobTitle} role at ${params.orgName}.
-
+You have been invited to ${multi ? `${allRounds.length} assessment rounds` : written ? "a written case-study round" : "an AI-led interview"} for the ${params.jobTitle} role at ${params.orgName}.
+${multi ? `\n${allRounds.map((r, i) => `Round ${i + 1}: ${r.name} — ${describe(r)}`).join("\n")}\nAll rounds use the link below; the next round opens automatically when you finish one.\n` : ""}
 Round: ${params.roundName}
 ${written ? "Available from" : "Scheduled for"}: ${when}
 ${written ? "Time to answer" : "Duration"}: about ${params.durationMinutes} minutes

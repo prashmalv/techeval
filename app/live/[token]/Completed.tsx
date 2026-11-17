@@ -2,11 +2,14 @@
 
 import Image from "next/image";
 import { CheckCircle2 } from "lucide-react";
+import NextRoundCta from "@/app/_components/NextRoundCta";
 
 export default function Completed({
+  token,
   candidateName,
   orgName,
 }: {
+  token: string;
   candidateName: string;
   orgName: string;
 }) {
@@ -41,8 +44,10 @@ export default function Completed({
             back to you about next steps.
           </p>
 
+          <NextRoundCta token={token} />
+
           <p className="text-xs text-slate-400 mt-5 pt-5 border-t border-slate-100">
-            You can close this window now. This link will no longer work.
+            If no further round is shown, you can close this window now.
           </p>
         </div>
       </div>

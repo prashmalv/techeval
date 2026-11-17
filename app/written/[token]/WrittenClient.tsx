@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { WrittenTelemetry } from "@/types/interview";
+import NextRoundCta from "@/app/_components/NextRoundCta";
 
 interface Props {
   token: string;
@@ -338,6 +339,7 @@ export default function WrittenClient(props: Props) {
             Thank you, {props.candidateName.split(" ")[0]}. {props.orgName}&apos;s hiring team will
             review your answers and get in touch about the next step.
           </p>
+          <NextRoundCta token={token} />
         </div>
       </Centered>
     );
