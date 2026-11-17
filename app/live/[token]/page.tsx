@@ -5,6 +5,7 @@ import { AlertCircle, CalendarClock, CheckCircle2, Clock } from "lucide-react";
 import { resolveLiveSession } from "@/lib/live/session";
 import { buildInterviewerContext } from "@/lib/live/context";
 import LiveClient from "./LiveClient";
+import { resolveAvatar } from "@/lib/avatars";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,11 @@ export default async function LiveInterviewPage({ params }: { params: { token: s
       scheduledAt={session.scheduledAt.toISOString()}
       interviewerName={ctx.interviewerName}
       interviewerHeadline={ctx.interviewerHeadline}
-      interviewerAvatarUrl={session.aiInterviewer?.avatarUrl ?? null}
+      interviewerAvatarUrl={resolveAvatar(
+        session.aiInterviewer?.avatarUrl,
+        session.aiInterviewer?.voice ?? "en-IN-NeerjaNeural",
+        ctx.interviewerName
+      )}
       formattedSlot={format(session.scheduledAt, "EEEE, d MMMM yyyy 'at' h:mm a")}
     />
   );

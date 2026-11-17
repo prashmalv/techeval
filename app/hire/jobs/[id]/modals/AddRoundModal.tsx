@@ -33,7 +33,7 @@ export default function AddRoundModal({ open, onClose, job, interviewers, nextSe
     nextSequence === 1 ? "AI technical interview" : "Written case study"
   );
   const [type, setType] = useState<RoundType>(nextSequence === 1 ? "AI_INTERVIEW" : "WRITTEN");
-  const [durationMinutes, setDurationMinutes] = useState(nextSequence === 1 ? 15 : 60);
+  const [durationMinutes, setDurationMinutes] = useState(nextSequence === 1 ? 15 : 30);
   const [questionCount, setQuestionCount] = useState(3);
   const [mustHaveSkills, setMustHaveSkills] = useState<string[]>([]);
   const [goodToHaveSkills, setGoodToHaveSkills] = useState<string[]>([]);
@@ -127,7 +127,7 @@ export default function AddRoundModal({ open, onClose, job, interviewers, nextSe
                 type="button"
                 onClick={() => {
                   setType(t);
-                  setDurationMinutes(t === "WRITTEN" ? 60 : 15);
+                  setDurationMinutes(t === "WRITTEN" ? 30 : 15);
                 }}
                 className={`text-left rounded-lg border px-3.5 py-3 transition-colors ${
                   type === t

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isPresetAvatar } from "@/lib/avatars";
 import prisma from "@/lib/prisma";
 import { requireOrg } from "@/lib/org";
 import { apiError, notFound } from "@/lib/api";
@@ -9,7 +10,12 @@ const patchSchema = z.object({
   name: z.string().min(2).max(60).optional(),
   headline: z.string().min(2).max(120).optional(),
   style: z.enum(["SCREENING", "TECHNICAL", "MANAGERIAL", "HR"]).optional(),
-  avatarUrl: z.string().url().nullable().optional(),
+  avatarUrl: z
+    .string()
+    .max(500)
+    .refine((v) => v === "" || isPresetAvatar(v) || /^https:\/\//.test(v), "Pick a portrait or give an https image URL")
+    .nullable()
+    .optional(),
   voice: z.string().min(1).max(60).optional(),
   persona: z.string().max(4000).optional(),
   greeting: z.string().max(1000).nullable().optional(),

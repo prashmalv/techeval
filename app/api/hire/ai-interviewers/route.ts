@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isPresetAvatar } from "@/lib/avatars";
 import prisma from "@/lib/prisma";
 import { requireOrg } from "@/lib/org";
 import { apiError } from "@/lib/api";
@@ -9,7 +10,11 @@ const interviewerSchema = z.object({
   name: z.string().min(2, "Interviewer name is required").max(60),
   headline: z.string().min(2, "Add a short headline").max(120),
   style: z.enum(["SCREENING", "TECHNICAL", "MANAGERIAL", "HR"]),
-  avatarUrl: z.string().url().optional().or(z.literal("")),
+  avatarUrl: z
+    .string()
+    .max(500)
+    .refine((v) => v === "" || isPresetAvatar(v) || /^https:\/\//.test(v), "Pick a portrait or give an https image URL")
+    .optional(),
   voice: z.string().min(1).max(60),
   persona: z.string().max(4000).optional().or(z.literal("")),
   greeting: z.string().max(1000).optional().or(z.literal("")),

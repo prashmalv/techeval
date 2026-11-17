@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { format } from "date-fns";
 import { ChevronLeft, ExternalLink, FileText, Mic, ShieldAlert } from "lucide-react";
 import prisma from "@/lib/prisma";
+import { generateSasUrl } from "@/lib/azure-storage";
 import { getOrgContext } from "@/lib/org";
 import {
   HR_DECISION_CONFIG,
@@ -41,6 +42,12 @@ export default async function CandidateReportPage({ params }: { params: { id: st
     orderBy: [{ round: { sequence: "asc" } }, { createdAt: "asc" }],
   });
 
+  const referenceUrl = interviews.find((i) => i.referenceFaceUrl)?.referenceFaceUrl;
+  const referenceFace = referenceUrl ? await generateSasUrl(referenceUrl, 60) : null;
+  const identityFlags = await prisma.proctoringEvent.count({
+    where: { interview: { jobId: link.jobId, applicantId: link.applicantId }, type: { in: ["FACE_MISMATCH", "MULTIPLE_VOICES"] } },
+  });
+
   const resume = (link.applicant.parsedResume as ParsedResume | null) ?? null;
   const decision = HR_DECISION_CONFIG[link.hrDecision];
   const evaluated = interviews.filter((i) => i.evaluation);
@@ -76,7 +83,16 @@ export default async function CandidateReportPage({ params }: { params: { id: st
             Candidate evaluation report · generated {format(new Date(), "d MMM yyyy, h:mm a")} · {ctx.orgName}
           </div>
         </div>
-        <PrintButton />
+        <div className="flex items-start gap-3">
+          {referenceFace && (
+            <div className="text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={referenceFace} alt="Candidate at the start of the AI interview" className="w-24 h-24 object-cover rounded-lg border border-slate-200" />
+              <div className="text-[10px] text-slate-400 mt-1">Identity photo</div>
+            </div>
+          )}
+          <PrintButton />
+        </div>
       </div>
 
       {/* Snapshot */}
@@ -106,7 +122,9 @@ export default async function CandidateReportPage({ params }: { params: { id: st
           <div className="text-3xl font-bold text-slate-900 mt-1">
             {interviews.filter((i) => i.evaluation?.cheatingDetected).length}
           </div>
-          <div className="text-xs text-slate-500 mt-1">round(s) flagged for cheating or AI use</div>
+          <div className="text-xs text-slate-500 mt-1">
+            round(s) flagged for cheating or AI use · {identityFlags} identity/voice event(s)
+          </div>
         </div>
       </div>
 

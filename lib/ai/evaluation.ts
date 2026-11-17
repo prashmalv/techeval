@@ -203,7 +203,13 @@ Base every judgement on what is actually in the transcript. The transcript comes
 
 Calibrate to ${level.label} expectations: a strong answer for a junior is not a strong answer for a lead.
 
-For the proctoring assessment, weigh what the events actually support. Repeated camera-framing warnings are a quality-of-session problem, not evidence of dishonesty. Multiple faces, a second voice, or answers that read as though they were being dictated are what would justify setting cheatingDetected to true. Say plainly in proctoringSummary what was and was not observed.`;
+For the proctoring assessment, weigh what the events actually support. Repeated camera-framing warnings are a quality-of-session problem, not evidence of dishonesty. Multiple faces, a second voice, or answers that read as though they were being dictated are what would justify setting cheatingDetected to true.
+
+Identity: "Different person" events mean a webcam frame did not match the reference photo taken when the candidate started. One isolated event among many clean frames can be a lighting or angle artefact; repeated events, or one alongside a change in voice or answer quality, point to a different person taking over — treat that as serious.
+
+Voices: "Multiple voices" events come from speaker separation on the candidate's microphone and quote what the other voice said. An event saying the candidate repeated what another voice said moments earlier is strong evidence of being fed answers — check the quoted words against the transcript. A single short second-voice event with unrelated content (e.g. a family member in another room) is weak on its own.
+
+Say plainly in proctoringSummary what was and was not observed, including identity and voice findings.`;
 
   const result = await generateJson<EvaluationResult>({
     system:

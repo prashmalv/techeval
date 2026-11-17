@@ -47,6 +47,13 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
     select: { id: true },
   });
 
+  const referenceFace = interview.referenceFaceUrl
+    ? await generateSasUrl(interview.referenceFaceUrl, 60)
+    : null;
+  const identityEvents = interview.proctorEvents.filter(
+    (e) => e.type === "FACE_MISMATCH" || e.type === "MULTIPLE_VOICES" || e.type === "MULTIPLE_FACES"
+  );
+
   const writtenQuestions = (interview.written?.questions ?? null) as unknown as WrittenQuestion[] | null;
   const writtenAnswers = await Promise.all(
     ((interview.written?.answers ?? []) as unknown as WrittenAnswer[]).map(async (a) => ({
@@ -237,6 +244,57 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
               />
             </div>
           )}
+        </div>
+      )}
+
+      {!isWritten && (referenceFace || identityEvents.length > 0) && (
+        <div className="card p-5 mb-6">
+          <h2 className="text-sm font-semibold text-slate-800 mb-3">Identity &amp; voice checks</h2>
+          <div className="flex flex-col sm:flex-row gap-5">
+            <div className="shrink-0">
+              {referenceFace ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={referenceFace}
+                  alt="Reference photo taken at the start of the interview"
+                  className="w-44 rounded-lg border border-slate-200"
+                />
+              ) : (
+                <div className="w-44 aspect-video rounded-lg bg-slate-100 flex items-center justify-center text-xs text-slate-400">
+                  No clear reference frame
+                </div>
+              )}
+              <div className="text-xs text-slate-400 mt-1.5">Reference photo (start of interview)</div>
+            </div>
+            <div className="flex-1 min-w-0">
+              {identityEvents.length === 0 ? (
+                <p className="text-sm text-emerald-700">
+                  Every analysed frame matched the reference photo, and no second voice was detected.
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {identityEvents.map((e) => (
+                    <li key={e.id} className="flex gap-3 text-sm">
+                      <span className="text-xs text-slate-400 w-16 shrink-0 pt-0.5">
+                        {format(e.occurredAt, "h:mm:ss a")}
+                      </span>
+                      <div className="min-w-0">
+                        <span className="font-semibold text-red-700">
+                          {PROCTOR_EVENT_CONFIG[e.type]?.label ?? e.type}
+                        </span>
+                        {e.detail && <p className="text-slate-700">{e.detail}</p>}
+                        {e.screenshotUrl && (
+                          <a href={e.screenshotUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-indigo-600 hover:underline">
+                            View frame
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

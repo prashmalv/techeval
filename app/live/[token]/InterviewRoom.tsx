@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { SpeechController } from "@/lib/live/speech-client";
+import { VoiceMonitor } from "@/lib/live/voice-monitor";
 import { useProctoring } from "./useProctoring";
 import type { LiveProps } from "./LiveClient";
 
@@ -32,6 +33,7 @@ export default function InterviewRoom(props: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const speechRef = useRef<SpeechController | null>(null);
+  const voiceMonitorRef = useRef<VoiceMonitor | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const endedRef = useRef(false);
@@ -102,6 +104,7 @@ export default function InterviewRoom(props: Props) {
         }
       }
 
+      await voiceMonitorRef.current?.stop();
       await speechRef.current?.dispose();
       props.onFinished();
     },
@@ -250,6 +253,16 @@ export default function InterviewRoom(props: Props) {
         speechRef.current = controller;
         setVoiceReady(true);
 
+        // Second-voice detection runs alongside, never in the interview's way.
+        const monitor = new VoiceMonitor({
+          token: props.token,
+          interviewerQuietForMs: () => controller.interviewerQuietForMs(),
+        });
+        voiceMonitorRef.current = monitor;
+        monitor.start(credentials, props.stream).catch((err) => {
+          console.error("Voice monitor unavailable:", err);
+        });
+
         const lastTurn = existing[existing.length - 1];
         if (lastTurn?.role === "INTERVIEWER") {
           setState("speaking");
@@ -272,6 +285,7 @@ export default function InterviewRoom(props: Props) {
     return () => {
       cancelled = true;
       void speechRef.current?.dispose();
+      void voiceMonitorRef.current?.stop();
     };
     // Bootstrap runs exactly once for the life of the room.
     // eslint-disable-next-line react-hooks/exhaustive-deps

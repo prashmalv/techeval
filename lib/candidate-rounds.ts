@@ -25,8 +25,8 @@ const VISIBLE_STATUSES: InterviewStatus[] = ["SCHEDULED", "IN_PROGRESS", "COMPLE
 /**
  * Every round scheduled for this email address, across all hiring orgs.
  *
- * Only call this for a user whose email is verified — the access tokens in
- * `href` are the candidate's credentials for each round.
+ * The access tokens in `href` are the candidate's credentials for each round,
+ * so only call this with the signed-in user's own email.
  */
 export async function listCandidateRounds(email: string): Promise<CandidateRound[]> {
   const interviews = await prisma.interview.findMany({
@@ -82,12 +82,4 @@ export async function listCandidateRounds(email: string): Promise<CandidateRound
       };
     })
     .sort((a, b) => a.jobTitle.localeCompare(b.jobTitle) || a.sequence - b.sequence);
-}
-
-/** Whether anything is scheduled for this email — safe to call before verification. */
-export async function hasCandidateRounds(email: string): Promise<boolean> {
-  const count = await prisma.interview.count({
-    where: { applicant: { email: { equals: email.trim(), mode: "insensitive" } } },
-  });
-  return count > 0;
 }

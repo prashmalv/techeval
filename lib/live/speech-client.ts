@@ -43,6 +43,8 @@ export class SpeechController {
 
   /** True while the interviewer is talking — recognition is muted so we never transcribe our own voice. */
   private speaking = false;
+  /** When the interviewer last finished speaking, for the voice monitor's echo guard. */
+  private lastSpokeEndedAt = 0;
   /** True when we want the candidate's speech captured. */
   private listening = false;
   private disposed = false;
@@ -148,17 +150,24 @@ export class SpeechController {
         ssml,
         () => {
           this.speaking = false;
+          this.lastSpokeEndedAt = Date.now();
           resolve();
         },
         (err) => {
           console.error("TTS failed:", err);
           this.speaking = false;
+          this.lastSpokeEndedAt = Date.now();
           // A failed voice line must not stall the interview — the text is
           // already on screen, so carry on.
           resolve();
         }
       );
     });
+  }
+
+  /** 0 while the interviewer is talking, otherwise ms since it stopped. */
+  interviewerQuietForMs(): number {
+    return this.speaking ? 0 : Date.now() - this.lastSpokeEndedAt;
   }
 
   /** Opens the floor to the candidate. */

@@ -21,6 +21,8 @@ export interface JsonRequest {
   pdfBase64?: string;
   /** Base64 JPEG for vision calls. */
   imageBase64?: string;
+  /** Extra base64 JPEGs sent BEFORE `imageBase64`, e.g. a reference photo to compare against. */
+  extraImagesBase64?: string[];
 }
 
 export interface AiProvider {

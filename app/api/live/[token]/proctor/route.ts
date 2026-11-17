@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { resolveLiveSession } from "@/lib/live/session";
-import { uploadInterviewArtifact } from "@/lib/azure-storage";
+import { downloadBlob, uploadInterviewArtifact } from "@/lib/azure-storage";
 import { analyseFrame } from "@/lib/ai/proctor";
 import { PROCTOR_EVENT_CONFIG } from "@/types/interview";
 import type { ProctorEventType } from "@/types/interview";
@@ -9,6 +9,27 @@ import type { ProctorEventType } from "@/types/interview";
 export const maxDuration = 60;
 
 const MAX_FRAME_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Reference photos by interview, so each frame check does not re-download it.
+ * Per-instance only; a miss just falls back to blob storage.
+ */
+const referenceCache = new Map<string, string>();
+
+async function loadReference(interviewId: string, url: string | null): Promise<string | null> {
+  if (!url) return null;
+  const cached = referenceCache.get(interviewId);
+  if (cached) return cached;
+  try {
+    const base64 = (await downloadBlob(url)).toString("base64");
+    if (referenceCache.size > 200) referenceCache.clear();
+    referenceCache.set(interviewId, base64);
+    return base64;
+  } catch (err) {
+    console.error("Could not load reference face:", err);
+    return null;
+  }
+}
 
 /** Client-detectable events the browser reports directly, without a frame. */
 const CLIENT_EVENT_TYPES: ProctorEventType[] = [
@@ -70,9 +91,15 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
     }
 
     const buffer = Buffer.from(await frame.arrayBuffer());
+    const reference = await loadReference(session.id, session.referenceFaceUrl);
     const analysis = await analyseFrame({
       imageBase64: buffer.toString("base64"),
+      referenceBase64: reference,
     });
+
+    // The first clear, single-person frame becomes the identity reference.
+    const becomesReference =
+      !session.referenceFaceUrl && analysis.faceCount === 1 && analysis.faceClearlyVisible;
 
     // Work out which events this frame justifies. A frame can raise more than
     // one — e.g. two faces AND a phone in shot.
@@ -95,6 +122,20 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
         detail: `Possible second device in shot. ${analysis.observation}`,
       });
     }
+    // Identity: only a clear single face that clearly differs counts — lighting
+    // or angle changes come back UNSURE and are ignored.
+    if (
+      reference &&
+      analysis.identityMatch === "DIFFERENT" &&
+      analysis.faceCount >= 1 &&
+      analysis.faceClearlyVisible
+    ) {
+      events.push({
+        type: "FACE_MISMATCH",
+        detail: `Person on camera does not match the reference photo. ${analysis.observation}`,
+      });
+    }
+
     if (analysis.readingMaterial) {
       events.push({
         type: "FACE_NOT_CLEAR",
@@ -104,7 +145,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
 
     // Store the frame when it is evidence of something, or on the periodic
     // heartbeat so the report always has a few normal frames for context.
-    const worthKeeping = events.length > 0 || periodic;
+    const worthKeeping = events.length > 0 || periodic || becomesReference;
     let screenshotUrl: string | null = null;
 
     if (worthKeeping) {
@@ -120,6 +161,14 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
         // Blob storage being down must not lose the finding itself.
         console.error("Proctoring frame upload failed:", err);
       }
+    }
+
+    if (becomesReference && screenshotUrl) {
+      // Only the first writer wins, so a parallel frame cannot replace it.
+      await prisma.interview.updateMany({
+        where: { id: session.id, referenceFaceUrl: null },
+        data: { referenceFaceUrl: screenshotUrl },
+      });
     }
 
     if (events.length === 0) {

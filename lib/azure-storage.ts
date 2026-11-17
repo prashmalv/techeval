@@ -142,3 +142,11 @@ export async function generateSasUrl(
     return blobUrl;
   }
 }
+
+/** Downloads a blob we stored earlier, given its URL. */
+export async function downloadBlob(blobUrl: string): Promise<Buffer> {
+  const url = new URL(blobUrl);
+  const [, containerName, ...rest] = url.pathname.split("/");
+  const blobName = decodeURIComponent(rest.join("/"));
+  return getContainerClient(containerName).getBlobClient(blobName).downloadToBuffer();
+}

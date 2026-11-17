@@ -12,6 +12,8 @@ export interface FrameAnalysis {
   readingMaterial: boolean;
   /** One short sentence describing what the frame shows. */
   observation: string;
+  /** Compared with the reference photo from the start of the session. */
+  identityMatch: "SAME" | "DIFFERENT" | "UNSURE" | "NO_REFERENCE";
 }
 
 const FRAME_SCHEMA = {
@@ -35,6 +37,12 @@ const FRAME_SCHEMA = {
       type: "boolean",
       description: "True if printed notes, books, or papers are visibly being consulted.",
     },
+    identityMatch: {
+      type: "string",
+      enum: ["SAME", "DIFFERENT", "UNSURE", "NO_REFERENCE"],
+      description:
+        "Only when a reference photo is provided: whether the main person in the current frame is the same individual as in the reference. DIFFERENT only for clearly different facial features (face shape, features, age, gender) — not for lighting, angle, glasses or hair changes. UNSURE if the face is not clear. NO_REFERENCE when no reference photo was given.",
+    },
     observation: {
       type: "string",
       description:
@@ -42,6 +50,7 @@ const FRAME_SCHEMA = {
     },
   },
   required: [
+    "identityMatch",
     "faceCount",
     "faceClearlyVisible",
     "suspiciousDevice",
@@ -60,14 +69,19 @@ const FRAME_SCHEMA = {
  */
 export async function analyseFrame(opts: {
   imageBase64: string;
+  /** Reference photo of the candidate from the start of the session. */
+  referenceBase64?: string | null;
 }): Promise<FrameAnalysis> {
+  const hasReference = !!opts.referenceBase64;
   return generateJson<FrameAnalysis>({
     system:
       "You monitor remote interview sessions. You report only what is objectively visible in the frame — how many people, whether the face is clear, whether devices or notes are in shot. You never speculate about intent or accuse anyone of anything; a human reviews your observations alongside the transcript.",
-    prompt:
-      "This is a webcam frame from a candidate taking a remote interview. Report what is visible.",
+    prompt: hasReference
+      ? "Two images follow. The FIRST is the reference photo of the candidate, taken when they started the interview. The SECOND is the current webcam frame. Report what is visible in the SECOND image, and whether its main person is the same individual as in the reference."
+      : "This is a webcam frame from a candidate taking a remote interview. Report what is visible. No reference photo is provided, so identityMatch is NO_REFERENCE.",
     schema: FRAME_SCHEMA,
     imageBase64: opts.imageBase64,
+    extraImagesBase64: hasReference ? [opts.referenceBase64!] : undefined,
     // Runs every ~25s for the whole interview, so it uses the fast tier.
     tier: "fast",
     maxTokens: 2000,

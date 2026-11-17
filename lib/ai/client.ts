@@ -39,6 +39,8 @@ export async function generateJson<T>(opts: {
   pdfBase64?: string;
   /** Base64 JPEG for vision calls. */
   imageBase64?: string;
+  /** Extra JPEGs sent before `imageBase64`, e.g. a reference photo. */
+  extraImagesBase64?: string[];
 }): Promise<T> {
   return provider().generateJson<T>({
     system: opts.system,
@@ -48,5 +50,6 @@ export async function generateJson<T>(opts: {
     maxTokens: opts.maxTokens ?? 16000,
     pdfBase64: opts.pdfBase64,
     imageBase64: opts.imageBase64,
+    extraImagesBase64: opts.extraImagesBase64,
   });
 }

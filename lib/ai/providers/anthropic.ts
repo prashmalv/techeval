@@ -42,10 +42,10 @@ export const anthropicProvider: AiProvider = {
         source: { type: "base64", media_type: "application/pdf", data: req.pdfBase64 },
       });
     }
-    if (req.imageBase64) {
+    for (const image of [...(req.extraImagesBase64 ?? []), ...(req.imageBase64 ? [req.imageBase64] : [])]) {
       content.push({
         type: "image",
-        source: { type: "base64", media_type: "image/jpeg", data: req.imageBase64 },
+        source: { type: "base64", media_type: "image/jpeg", data: image },
       });
     }
     content.push({ type: "text", text: req.prompt });

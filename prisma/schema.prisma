@@ -247,6 +247,7 @@ enum ProctorEventType {
   WINDOW_BLUR
   FULLSCREEN_EXIT
   COPY_PASTE
+  FACE_MISMATCH
 }
 
 enum MessageRole {
@@ -474,6 +475,8 @@ model Interview {
   creditsUsed     Float           @default(0)
   videoUrl        String?
   audioUrl        String?
+  // First clear webcam frame of the session; every later frame is compared to it.
+  referenceFaceUrl String?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 

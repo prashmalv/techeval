@@ -299,7 +299,7 @@ export const PROCTOR_EVENT_CONFIG: Record<
   },
   MULTIPLE_VOICES: {
     label: "Multiple voices",
-    description: "More than one speaker was detected on the microphone",
+    description: "Another voice was detected on the microphone, possibly prompting the candidate",
     severity: 3,
   },
   NO_AUDIO: {
@@ -326,6 +326,11 @@ export const PROCTOR_EVENT_CONFIG: Record<
     label: "Copy or paste",
     description: "Clipboard activity was detected during the interview",
     severity: 2,
+  },
+  FACE_MISMATCH: {
+    label: "Different person",
+    description: "The person on camera does not appear to match the candidate who started the interview",
+    severity: 3,
   },
 };
 

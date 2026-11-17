@@ -244,8 +244,9 @@ export default function PreFlight(props: Props) {
                   questions, just like a real interview.
                 </Tip>
                 <Tip icon={Camera}>
-                  This session is recorded and monitored. Another person on camera, a second voice,
-                  or switching tabs is flagged in your report.
+                  This session is recorded and monitored. A photo is taken at the start to confirm
+                  your identity throughout. Another person on camera, a second voice (including
+                  someone prompting you), or switching tabs is flagged in your report.
                 </Tip>
               </ul>
 

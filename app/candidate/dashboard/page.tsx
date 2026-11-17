@@ -6,23 +6,16 @@ import { ArrowRight, Clock, CheckCircle2, AlertCircle, FileText, Zap } from "luc
 import { JOB_ROLE_CONFIG, RECOMMENDATION_CONFIG } from "@/types";
 import type { RecommendationLevel } from "@/types";
 import { formatDistanceToNow } from "date-fns";
-import { hasCandidateRounds, listCandidateRounds } from "@/lib/candidate-rounds";
+import { listCandidateRounds } from "@/lib/candidate-rounds";
 import InterviewRounds from "./InterviewRounds";
-import VerifyEmailCard from "./VerifyEmailCard";
 
 export default async function CandidateDashboard() {
   const session = await getServerSession(authOptions);
 
-  const user = await prisma.user.findUniqueOrThrow({
-    where: { id: session!.user.id },
-    select: { email: true, emailVerifiedAt: true },
-  });
-
-  // Rounds a hiring team scheduled for this email. Their links are only shown
-  // once the user has proven they own the address.
-  const verified = !!user.emailVerifiedAt;
-  const rounds = verified ? await listCandidateRounds(user.email) : [];
-  const needsVerification = !verified && (await hasCandidateRounds(user.email));
+  // Rounds a hiring team scheduled for this email. Identity is confirmed in the
+  // AI interview itself: the candidate's face is captured at the start and
+  // compared against every later frame.
+  const rounds = await listCandidateRounds(session!.user.email ?? "");
 
   const applications = await prisma.application.findMany({
     where: { userId: session!.user.id },
@@ -34,7 +27,7 @@ export default async function CandidateDashboard() {
 
   // Candidates who came in through a hiring team's schedule don't need the
   // self-apply sections cluttering their view.
-  const hiringOnly = (rounds.length > 0 || needsVerification) && applications.length === 0;
+  const hiringOnly = rounds.length > 0 && applications.length === 0;
 
   const statusIcon = {
     DRAFT: <Clock size={16} className="text-amber-500" />,
@@ -65,11 +58,6 @@ export default async function CandidateDashboard() {
       </div>
 
       {/* Interview rounds scheduled by hiring teams */}
-      {needsVerification && (
-        <div className="mb-8">
-          <VerifyEmailCard email={user.email} />
-        </div>
-      )}
       {rounds.length > 0 && (
         <div className="mb-10">
           <h2 className="text-lg font-semibold text-slate-900 mb-1">Your interview rounds</h2>

@@ -162,33 +162,6 @@ This link is personal to you — please do not forward it.`,
   }
 }
 
-/** One-time code proving a candidate owns their email before we show their interviews. */
-export async function sendEmailOtp(params: {
-  to: string;
-  name: string;
-  code: string;
-}): Promise<SendResult> {
-  const subject = `Your RLAI TechEval verification code: ${params.code}`;
-  const body = `
-    <p>Hi ${esc(params.name)},</p>
-    <p>Use this code to verify your email and see the interview rounds scheduled for you:</p>
-    <p style="font-size:30px;font-weight:700;letter-spacing:8px;color:#312e81;margin:18px 0;">${params.code}</p>
-    <p class="note">The code expires in 10 minutes. If you did not request it, you can ignore this email.</p>
-  `;
-  try {
-    await createTransporter().sendMail({
-      from: FROM,
-      to: params.to,
-      subject,
-      html: shell("Verify your email", body),
-      text: `Your RLAI TechEval verification code is ${params.code}. It expires in 10 minutes.`,
-    });
-    return { ok: true, subject };
-  } catch (err) {
-    return { ok: false, subject, error: err instanceof Error ? err.message : "Unknown mail error" };
-  }
-}
-
 export interface TeamInviteParams {
   to: string;
   orgName: string;

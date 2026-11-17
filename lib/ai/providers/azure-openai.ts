@@ -126,10 +126,10 @@ export const azureOpenAiProvider: AiProvider = {
       | { type: "image_url"; image_url: { url: string } }
     > = [];
 
-    if (req.imageBase64) {
+    for (const image of [...(req.extraImagesBase64 ?? []), ...(req.imageBase64 ? [req.imageBase64] : [])]) {
       userContent.push({
         type: "image_url",
-        image_url: { url: `data:image/jpeg;base64,${req.imageBase64}` },
+        image_url: { url: `data:image/jpeg;base64,${image}` },
       });
     }
     userContent.push({ type: "text", text: prompt });

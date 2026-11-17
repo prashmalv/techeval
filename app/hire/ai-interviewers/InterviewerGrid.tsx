@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Pencil, Plus, Search, Trash2, UserCircle2, Volume2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Search, Trash2, Volume2 } from "lucide-react";
 import { toast } from "sonner";
+import { PRESET_AVATARS, isPresetAvatar, resolveAvatar } from "@/lib/avatars";
 import Modal from "../_components/Modal";
 import {
   INTERVIEWER_STYLE_CONFIG,
@@ -150,18 +151,18 @@ export default function InterviewerGrid({ interviewers, emptyStateOnly }: Props)
               className={`card overflow-hidden flex flex-col ${!card.isActive ? "opacity-60" : ""}`}
             >
               <div className="relative aspect-[4/3] bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center">
-                {card.avatarUrl ? (
-                  // Recruiter-supplied avatar URL; next/image would need the host
-                  // allowlisted in next.config, so a plain img keeps it flexible.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={card.avatarUrl}
-                    alt={card.name}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <UserCircle2 size={54} className="text-slate-300" />
-                )}
+                {/* Own URL, or a preset portrait matching the voice. A plain img
+                    keeps recruiter-supplied hosts working without next.config changes. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveAvatar(card.avatarUrl, card.voice, card.name)}
+                  alt={card.name}
+                  className={
+                    card.avatarUrl && !isPresetAvatar(card.avatarUrl)
+                      ? "w-full h-full object-cover"
+                      : "h-[80%] aspect-square object-contain"
+                  }
+                />
 
                 <span
                   className={`absolute bottom-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLE_TINT[card.style]}`}
@@ -360,16 +361,40 @@ function InterviewerFormModal({
         </div>
 
         <div>
-          <label className="label">Avatar image URL</label>
+          <label className="label">Portrait</label>
+          <div className="flex flex-wrap gap-3 mb-2">
+            <button
+              type="button"
+              onClick={() => setAvatarUrl("")}
+              className={`rounded-full w-16 h-16 border-2 text-[10px] font-semibold text-slate-500 ${
+                avatarUrl === "" ? "border-indigo-500" : "border-slate-200"
+              }`}
+            >
+              Auto by voice
+            </button>
+            {PRESET_AVATARS.map((a) => (
+              <button
+                key={a.url}
+                type="button"
+                title={a.label}
+                onClick={() => setAvatarUrl(a.url)}
+                className={`rounded-full border-2 ${avatarUrl === a.url ? "border-indigo-500" : "border-transparent"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.url} alt={a.label} className="w-16 h-16 rounded-full" />
+              </button>
+            ))}
+          </div>
           <input
             type="url"
             className="input"
-            value={avatarUrl}
+            value={isPresetAvatar(avatarUrl) ? "" : avatarUrl}
             onChange={(e) => setAvatarUrl(e.target.value)}
-            placeholder="https://…"
+            placeholder="Or paste your own image URL (https://…)"
           />
           <p className="text-xs text-slate-400 mt-1">
-            Shown to the candidate in the interview room. Leave blank for a default icon.
+            Shown to the candidate in the interview room. &quot;Auto&quot; picks a male or female
+            portrait to match the selected voice.
           </p>
         </div>
 
