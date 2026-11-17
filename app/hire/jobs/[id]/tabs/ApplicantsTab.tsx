@@ -2,7 +2,9 @@
 
 import { Fragment, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
-import { FileText, Plus, Search, Users } from "lucide-react";
+import Link from "next/link";
+import { FileBarChart, FileText, Plus, Search, Users } from "lucide-react";
+import { HR_DECISION_CONFIG } from "@/types/interview";
 import AddApplicantModal from "../modals/AddApplicantModal";
 import type { ApplicantView, JobView } from "../types";
 
@@ -64,7 +66,7 @@ export default function ApplicantsTab({ job, applicants }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
-                {["Applicant name", "Email", "Contact number", "Resume relevancy", "Interviews", "Applied", ""].map(
+                {["Applicant name", "Email", "Contact number", "Resume relevancy", "Interviews", "HR decision", ""].map(
                   (h, i) => (
                     <th
                       key={i}
@@ -114,10 +116,21 @@ export default function ApplicantsTab({ job, applicants }: Props) {
                         )}
                       </td>
                       <td className="px-4 py-3.5 text-slate-700">{a.interviewCount}</td>
-                      <td className="px-4 py-3.5 text-xs text-slate-400 whitespace-nowrap">
-                        {formatDistanceToNowStrict(new Date(a.appliedAt), { addSuffix: true })}
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${HR_DECISION_CONFIG[a.hrDecision].className}`}>
+                          {HR_DECISION_CONFIG[a.hrDecision].label}
+                        </span>
+                        <div className="text-xs text-slate-400 mt-1">
+                          added {formatDistanceToNowStrict(new Date(a.appliedAt), { addSuffix: true })}
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <Link
+                          href={`/hire/candidates/${a.linkId}`}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 mr-3"
+                        >
+                          <FileBarChart size={13} /> Report
+                        </Link>
                         {a.resumeUrl && (
                           <a
                             href={a.resumeUrl}

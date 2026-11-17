@@ -32,7 +32,7 @@ export default function HireSidebar() {
   const isAdmin = session?.user?.role === "ADMIN";
 
   return (
-    <aside className="w-60 flex-col bg-white border-r border-slate-200 fixed h-full z-30 hidden md:flex">
+    <aside className="w-60 flex-col bg-white border-r border-slate-200 fixed h-full z-30 hidden md:flex print:!hidden">
       <div className="px-5 py-5 border-b border-slate-200">
         <Link href="/hire/jobs" className="flex items-center gap-2.5">
           <Image

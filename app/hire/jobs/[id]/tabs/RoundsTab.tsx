@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { formatDistanceToNowStrict } from "date-fns";
 import { Archive, CalendarPlus, Layers, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { MINUTES_PER_CREDIT } from "@/types/interview";
+import { MINUTES_PER_CREDIT, ROUND_TYPE_CONFIG, WRITTEN_ROUND_CREDITS } from "@/types/interview";
 import AddRoundModal from "../modals/AddRoundModal";
 import ScheduleInterviewModal from "../modals/ScheduleInterviewModal";
 import type { ApplicantView, InterviewerOption, JobView, RoundView } from "../types";
@@ -16,9 +16,10 @@ interface Props {
   interviewers: InterviewerOption[];
   applicants: ApplicantView[];
   creditBalance: number;
+  unlimitedCredits: boolean;
 }
 
-export default function RoundsTab({ job, rounds, interviewers, applicants, creditBalance }: Props) {
+export default function RoundsTab({ job, rounds, interviewers, applicants, creditBalance, unlimitedCredits }: Props) {
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
   const [scheduleRound, setScheduleRound] = useState<RoundView | null>(null);
@@ -83,7 +84,7 @@ export default function RoundsTab({ job, rounds, interviewers, applicants, credi
     <>
       <div className="flex items-center justify-between gap-3 mb-4">
         <p className="text-sm text-slate-500">
-          Each round defines what the AI interviewer probes and how long it runs.
+          Each round is either an AI voice interview or a written case study tailored to the JD and resume.
         </p>
         <button onClick={() => setAddOpen(true)} className="btn-primary text-sm py-2 shrink-0">
           <Plus size={15} /> Add round
@@ -120,16 +121,31 @@ export default function RoundsTab({ job, rounds, interviewers, applicants, credi
                 <tr key={round.id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-4 py-3.5">
                     <div className="font-medium text-slate-900">{round.name}</div>
-                    <div className="text-xs text-slate-400">Round {round.sequence}</div>
+                    <div className="text-xs text-slate-400 flex items-center gap-1.5">
+                      Round {round.sequence}
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                          round.type === "WRITTEN"
+                            ? "bg-violet-50 text-violet-700"
+                            : "bg-indigo-50 text-indigo-700"
+                        }`}
+                      >
+                        {ROUND_TYPE_CONFIG[round.type].short}
+                      </span>
+                    </div>
                   </td>
                   <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
                     {round.durationMinutes} min
                     <div className="text-xs text-slate-400">
-                      {(round.durationMinutes / MINUTES_PER_CREDIT).toFixed(2)} credits
+                      {round.type === "WRITTEN"
+                        ? `${round.questionCount} question(s) · ${WRITTEN_ROUND_CREDITS} credit`
+                        : `${(round.durationMinutes / MINUTES_PER_CREDIT).toFixed(2)} credits`}
                     </div>
                   </td>
                   <td className="px-4 py-3.5">
-                    {round.aiInterviewer ? (
+                    {round.type === "WRITTEN" ? (
+                      <span className="text-xs text-slate-500">Not needed (written)</span>
+                    ) : round.aiInterviewer ? (
                       <>
                         <div className="text-slate-800">{round.aiInterviewer.name}</div>
                         <div className="text-xs text-slate-400">{round.aiInterviewer.headline}</div>
@@ -155,7 +171,8 @@ export default function RoundsTab({ job, rounds, interviewers, applicants, credi
                       onClick={() => setScheduleRound(round)}
                       className="btn-secondary text-xs py-1.5 px-3 whitespace-nowrap"
                     >
-                      <CalendarPlus size={13} /> Schedule interview
+                      <CalendarPlus size={13} />{" "}
+                      {round.type === "WRITTEN" ? "Assign to candidates" : "Schedule interview"}
                     </button>
                   </td>
                   <td className="px-4 py-3.5">
@@ -233,6 +250,7 @@ export default function RoundsTab({ job, rounds, interviewers, applicants, credi
           applicants={applicants}
           interviewers={interviewers}
           creditBalance={creditBalance}
+          unlimitedCredits={unlimitedCredits}
         />
       )}
     </>

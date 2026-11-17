@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { FileSpreadsheet, Receipt, Wallet } from "lucide-react";
 import prisma from "@/lib/prisma";
 import { getOrgContext } from "@/lib/org";
-import { MINUTES_PER_CREDIT, roleAtLeast } from "@/types/interview";
+import { MINUTES_PER_CREDIT, WRITTEN_ROUND_CREDITS, roleAtLeast } from "@/types/interview";
 import PurchaseCredits from "./PurchaseCredits";
 
 export default async function SubscriptionPage() {
@@ -49,11 +49,18 @@ export default async function SubscriptionPage() {
           <div>
             <div className="text-xs uppercase tracking-wide text-slate-400">Available credits</div>
             <div className="text-4xl font-bold text-slate-900 mt-1">
-              {ctx.creditBalance.toFixed(2)}
+              {ctx.unlimitedCredits ? "Unlimited" : ctx.creditBalance.toFixed(2)}
             </div>
+            {ctx.unlimitedCredits && (
+              <p className="text-sm text-emerald-700 mt-2 max-w-xl">
+                This is the platform owner&apos;s organisation. Interviews are never blocked or
+                charged here; usage is still logged in the ledger for reference.
+              </p>
+            )}
             <p className="text-sm text-slate-500 mt-2 max-w-xl">
-              Credits power AI interviews. 1 credit = {MINUTES_PER_CREDIT} minutes of interview time,
-              deducted when a session runs. That is about{" "}
+              Credits power AI interviews. 1 credit = {MINUTES_PER_CREDIT} minutes of AI voice
+              interview time, deducted when a session runs. A written case-study round costs{" "}
+              {WRITTEN_ROUND_CREDITS} credit per candidate. That is about{" "}
               <strong className="text-slate-700">
                 {Math.floor((ctx.creditBalance * MINUTES_PER_CREDIT) / 15)}
               </strong>{" "}

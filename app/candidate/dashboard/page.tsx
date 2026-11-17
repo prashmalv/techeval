@@ -6,9 +6,23 @@ import { ArrowRight, Clock, CheckCircle2, AlertCircle, FileText, Zap } from "luc
 import { JOB_ROLE_CONFIG, RECOMMENDATION_CONFIG } from "@/types";
 import type { RecommendationLevel } from "@/types";
 import { formatDistanceToNow } from "date-fns";
+import { hasCandidateRounds, listCandidateRounds } from "@/lib/candidate-rounds";
+import InterviewRounds from "./InterviewRounds";
+import VerifyEmailCard from "./VerifyEmailCard";
 
 export default async function CandidateDashboard() {
   const session = await getServerSession(authOptions);
+
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: session!.user.id },
+    select: { email: true, emailVerifiedAt: true },
+  });
+
+  // Rounds a hiring team scheduled for this email. Their links are only shown
+  // once the user has proven they own the address.
+  const verified = !!user.emailVerifiedAt;
+  const rounds = verified ? await listCandidateRounds(user.email) : [];
+  const needsVerification = !verified && (await hasCandidateRounds(user.email));
 
   const applications = await prisma.application.findMany({
     where: { userId: session!.user.id },
@@ -17,6 +31,10 @@ export default async function CandidateDashboard() {
     },
     orderBy: { createdAt: "desc" },
   });
+
+  // Candidates who came in through a hiring team's schedule don't need the
+  // self-apply sections cluttering their view.
+  const hiringOnly = (rounds.length > 0 || needsVerification) && applications.length === 0;
 
   const statusIcon = {
     DRAFT: <Clock size={16} className="text-amber-500" />,
@@ -46,6 +64,24 @@ export default async function CandidateDashboard() {
         <p className="text-slate-500 mt-1">Track your applications and continue your evaluation.</p>
       </div>
 
+      {/* Interview rounds scheduled by hiring teams */}
+      {needsVerification && (
+        <div className="mb-8">
+          <VerifyEmailCard email={user.email} />
+        </div>
+      )}
+      {rounds.length > 0 && (
+        <div className="mb-10">
+          <h2 className="text-lg font-semibold text-slate-900 mb-1">Your interview rounds</h2>
+          <p className="text-sm text-slate-500 mb-4">
+            Complete each round in order. The AI interview needs a quiet room, camera and microphone;
+            the written round can be answered by typing or uploading a document.
+          </p>
+          <InterviewRounds rounds={rounds} />
+        </div>
+      )}
+
+      {!hiringOnly && (<>
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         {[
@@ -134,6 +170,8 @@ export default async function CandidateDashboard() {
           })}
         </div>
       )}
+
+      </>)}
 
       {/* Tips */}
       <div className="mt-10 bg-indigo-50 border border-indigo-100 rounded-xl p-5">

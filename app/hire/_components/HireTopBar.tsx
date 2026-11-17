@@ -10,10 +10,11 @@ interface Props {
   orgs: OrgOption[];
   activeOrgId: string;
   creditBalance: number;
+  unlimitedCredits?: boolean;
   userName: string;
 }
 
-export default function HireTopBar({ orgs, activeOrgId, creditBalance, userName }: Props) {
+export default function HireTopBar({ orgs, activeOrgId, creditBalance, unlimitedCredits, userName }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -51,13 +52,13 @@ export default function HireTopBar({ orgs, activeOrgId, creditBalance, userName 
   }
 
   return (
-    <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-end gap-3">
+    <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-end gap-3 print:hidden">
       <div
         className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm"
         title="1 credit = 15 minutes of interview time"
       >
         <Wallet size={14} className="text-emerald-600" />
-        <span className="font-semibold text-emerald-700">{creditBalance.toFixed(2)}</span>
+        <span className="font-semibold text-emerald-700">{unlimitedCredits ? "Unlimited" : creditBalance.toFixed(2)}</span>
         <span className="text-emerald-600/70 text-xs">credits</span>
       </div>
 

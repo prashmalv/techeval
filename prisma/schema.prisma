@@ -54,6 +54,12 @@ model User {
   password     String
   phone        String?
   role         UserRole      @default(CANDIDATE)
+  // Set once the user proves they own the address (OTP). Candidates only see
+  // interviews scheduled for their email after this is set.
+  emailVerifiedAt   DateTime?
+  emailOtpHash      String?
+  emailOtpExpiresAt DateTime?
+  emailOtpAttempts  Int       @default(0)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   applications Application[]
@@ -200,6 +206,18 @@ enum InterviewerStyle {
   HR
 }
 
+enum RoundType {
+  AI_INTERVIEW
+  WRITTEN
+}
+
+enum HrDecision {
+  PENDING
+  ADVANCE
+  HOLD
+  REJECT
+}
+
 enum InterviewStatus {
   DRAFT
   SCHEDULED
@@ -262,6 +280,8 @@ model Organization {
   createdById   String
   createdBy     User     @relation("OrgCreator", fields: [createdById], references: [id])
   creditBalance Float    @default(0)
+  // Platform owner's own org: interviews are never blocked or debited.
+  unlimitedCredits Boolean @default(false)
   billingEmail  String?
   gstin         String?
   createdAt     DateTime @default(now())
@@ -369,8 +389,11 @@ model InterviewRound {
   jobId            String
   job              Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
   name             String
+  type             RoundType      @default(AI_INTERVIEW)
   sequence         Int            @default(1)
   durationMinutes  Int            @default(15)
+  // WRITTEN rounds only: how many case-study questions each candidate gets.
+  questionCount    Int            @default(3)
   mustHaveSkills   String[]
   goodToHaveSkills String[]
   questionGuidance String?        @db.Text
@@ -416,6 +439,11 @@ model JobApplicant {
   // 0–100 resume-vs-JD match, null until the resume is parsed
   relevancyScore Float?
   relevancyNotes String?   @db.Text
+  // HR's call after reviewing every round for this job.
+  hrDecision     HrDecision @default(PENDING)
+  hrNotes        String?    @db.Text
+  decidedAt      DateTime?
+  decidedByName  String?
   appliedAt      DateTime  @default(now())
 
   @@unique([jobId, applicantId])
@@ -452,6 +480,7 @@ model Interview {
   messages      InterviewMessage[]
   proctorEvents ProctoringEvent[]
   evaluation    InterviewEvaluation?
+  written       WrittenSubmission?
   inviteLogs    InviteLog[]
   creditLedger  CreditLedger[]
 
@@ -509,10 +538,37 @@ model InterviewEvaluation {
   cheatingDetected  Boolean @default(false)
   proctoringSummary String  @db.Text
 
+  // WRITTEN rounds: answer quality before the authenticity adjustment, and the
+  // AI-usage assessment that drives that adjustment.
+  contentScore            Float?
+  aiUsageLikelihood       Float?
+  aiUsageAnalysis         String?  @db.Text
+  aiUsageSignals          String[]
+  consistencyNotes        String?  @db.Text
+  suggestedCrossQuestions String[]
+
   evaluatedAt DateTime @default(now())
   model       String   @default("claude-opus-5")
 
   @@index([recommendation])
+}
+
+/// The case-study questions, answers and typing telemetry for a WRITTEN round.
+model WrittenSubmission {
+  id          String    @id @default(cuid())
+  interviewId String    @unique
+  interview   Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  // [{ id, title, scenario, tasks[], skill, evaluationFocus }] — evaluationFocus is never shown to the candidate
+  questions   Json?
+  questionsGeneratedAt DateTime?
+  questionsEditedAt    DateTime?
+  // [{ questionId, text, fileName, fileUrl, fileText, fileMeta }]
+  answers     Json?
+  // { [questionId]: { typedChars, pastedChars, pasteCount, largestPaste, keystrokes, activeSeconds, firstInputAt } }
+  telemetry   Json?
+  submittedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model InviteLog {

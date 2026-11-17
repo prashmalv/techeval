@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { AlertTriangle, Check, Copy, Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import Modal from "../../../_components/Modal";
-import { INTERVIEWER_STYLE_CONFIG, MINUTES_PER_CREDIT } from "@/types/interview";
+import { INTERVIEWER_STYLE_CONFIG, MINUTES_PER_CREDIT, WRITTEN_ROUND_CREDITS } from "@/types/interview";
 import type { ApplicantView, InterviewerOption, RoundView } from "../types";
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
   applicants: ApplicantView[];
   interviewers: InterviewerOption[];
   creditBalance: number;
+  unlimitedCredits: boolean;
 }
 
 interface ScheduledResult {
@@ -43,7 +44,9 @@ export default function ScheduleInterviewModal({
   applicants,
   interviewers,
   creditBalance,
+  unlimitedCredits,
 }: Props) {
+  const isWritten = round.type === "WRITTEN";
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>([]);
   const [scheduledAt, setScheduledAt] = useState(defaultSlot());
@@ -53,12 +56,13 @@ export default function ScheduleInterviewModal({
   const [saving, setSaving] = useState(false);
   const [results, setResults] = useState<ScheduledResult[] | null>(null);
 
-  const creditsEach = round.durationMinutes / MINUTES_PER_CREDIT;
+  const creditsEach = isWritten ? WRITTEN_ROUND_CREDITS : round.durationMinutes / MINUTES_PER_CREDIT;
   const creditsTotal = useMemo(
     () => Math.round(creditsEach * selected.length * 100) / 100,
     [creditsEach, selected.length]
   );
-  const notEnoughCredits = creditsTotal > creditBalance;
+  const notEnoughCredits = !unlimitedCredits && creditsTotal > creditBalance;
+  const needsInterviewer = !isWritten && !round.aiInterviewer && !aiInterviewerId;
 
   function toggle(id: string) {
     setSelected((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
@@ -184,8 +188,12 @@ export default function ScheduleInterviewModal({
     <Modal
       open={open}
       onClose={() => !saving && onClose()}
-      title="Schedule interview"
-      subtitle={`${round.name} · ${round.durationMinutes} minutes`}
+      title={isWritten ? "Assign written case study" : "Schedule interview"}
+      subtitle={
+        isWritten
+          ? `${round.name} · ${round.questionCount} question(s) · ${round.durationMinutes} minutes to answer`
+          : `${round.name} · ${round.durationMinutes} minutes`
+      }
       size="max-w-2xl"
     >
       <form onSubmit={onSubmit} className="space-y-5">
@@ -286,6 +294,16 @@ export default function ScheduleInterviewModal({
           </div>
         </div>
 
+        {isWritten && (
+          <div className="rounded-lg bg-violet-50 border border-violet-100 px-4 py-3 text-xs text-violet-900/80">
+            Each candidate gets their own case-study questions, generated from the JD, this
+            round&apos;s skills and their resume. You can review and edit them on the interview
+            page before the candidate starts; otherwise they are generated when the candidate
+            opens the round.
+          </div>
+        )}
+
+        {!isWritten && (
         <div>
           <label className="label">AI interviewer</label>
           <select
@@ -304,12 +322,13 @@ export default function ScheduleInterviewModal({
               </option>
             ))}
           </select>
-          {!round.aiInterviewer && !aiInterviewerId && (
+          {needsInterviewer && (
             <p className="text-xs text-amber-600 mt-1">
               This round has no interviewer assigned, so you must pick one here.
             </p>
           )}
         </div>
+        )}
 
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input
@@ -342,7 +361,7 @@ export default function ScheduleInterviewModal({
           <div className="flex items-center justify-between text-xs mt-1.5">
             <span className="text-slate-400">Available balance</span>
             <span className={notEnoughCredits ? "text-red-600 font-semibold" : "text-slate-500"}>
-              {creditBalance.toFixed(2)} credits
+              {unlimitedCredits ? "Unlimited" : `${creditBalance.toFixed(2)} credits`}
             </span>
           </div>
 
@@ -364,7 +383,7 @@ export default function ScheduleInterviewModal({
               saving ||
               selected.length === 0 ||
               notEnoughCredits ||
-              (!round.aiInterviewer && !aiInterviewerId)
+              needsInterviewer
             }
             className="btn-primary"
           >

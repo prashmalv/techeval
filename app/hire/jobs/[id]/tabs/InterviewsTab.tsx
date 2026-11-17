@@ -162,7 +162,14 @@ export default function InterviewsTab({ interviews }: { interviews: InterviewVie
                         <div className="font-medium text-slate-900">{i.applicantName}</div>
                         <div className="text-xs text-slate-400">{i.applicantEmail}</div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-700">{i.roundName}</td>
+                      <td className="px-4 py-3.5 text-slate-700">
+                        {i.roundName}
+                        {i.roundType === "WRITTEN" && (
+                          <span className="ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-violet-50 text-violet-700">
+                            Written
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3.5">
                         <span className={`${INTERVIEW_STATUS_BADGE[i.status]} text-xs`}>
                           {i.status.charAt(0) + i.status.slice(1).toLowerCase().replace("_", " ")}

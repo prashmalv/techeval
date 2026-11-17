@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Sparkles } from "lucide-react";
+import { FileUp, Loader2, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import Modal from "../_components/Modal";
 import TagInput from "../_components/TagInput";
@@ -23,6 +23,7 @@ export default function CreateJobButton() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [parsingJd, setParsingJd] = useState(false);
 
   const [title, setTitle] = useState("");
   const [industry, setIndustry] = useState("");
@@ -48,6 +49,37 @@ export default function CreateJobButton() {
     setOpenings(1);
     setStatus("ACTIVE");
     setSuggestedSkills([]);
+  }
+
+  /** Fills the whole form from an uploaded JD document; the recruiter reviews before saving. */
+  async function uploadJd(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setParsingJd(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/hire/ai/parse-jd", { method: "POST", body: fd });
+      const body = await res.json();
+      if (!res.ok) {
+        toast.error(body.error ?? "Could not read the JD");
+        return;
+      }
+
+      setTitle(body.title || title);
+      setLevel(body.level);
+      setMinExperience(body.minExperience);
+      setMaxExperience(body.maxExperience);
+      setRequiredSkills(body.requiredSkills ?? []);
+      setDescription(body.description ?? "");
+      toast.success("JD imported — review the fields before saving");
+    } catch {
+      toast.error("Network error while reading the JD");
+    } finally {
+      setParsingJd(false);
+    }
   }
 
   async function generateDescription() {
@@ -283,6 +315,28 @@ export default function CreateJobButton() {
               </label>
               <div className="flex items-center gap-3">
                 <span className="text-xs text-slate-400">{description.length}/10000</span>
+                <label
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer ${
+                    parsingJd ? "opacity-50 pointer-events-none" : ""
+                  }`}
+                >
+                  {parsingJd ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin" /> Reading JD…
+                    </>
+                  ) : (
+                    <>
+                      <FileUp size={13} /> Upload JD
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                    className="hidden"
+                    onChange={uploadJd}
+                    disabled={parsingJd}
+                  />
+                </label>
                 <button
                   type="button"
                   onClick={generateDescription}

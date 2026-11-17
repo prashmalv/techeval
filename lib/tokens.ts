@@ -9,9 +9,22 @@ export function generateToken(bytes = 32): string {
   return randomBytes(bytes).toString("base64url");
 }
 
-export function interviewJoinUrl(accessToken: string): string {
+export function appBaseUrl(): string {
   const base = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "";
-  return `${base.replace(/\/$/, "")}/live/${accessToken}`;
+  return base.replace(/\/$/, "");
+}
+
+/** Candidate link for a round: the voice room for AI interviews, the answer sheet for written rounds. */
+export function interviewJoinUrl(
+  accessToken: string,
+  roundType: "AI_INTERVIEW" | "WRITTEN" = "AI_INTERVIEW"
+): string {
+  return `${appBaseUrl()}/${roundType === "WRITTEN" ? "written" : "live"}/${accessToken}`;
+}
+
+/** Where a candidate signs in to see every round scheduled for their email. */
+export function candidatePortalUrl(): string {
+  return `${appBaseUrl()}/login?callbackUrl=${encodeURIComponent("/candidate/dashboard")}`;
 }
 
 export function teamInviteUrl(token: string): string {

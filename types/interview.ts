@@ -12,6 +12,8 @@ import {
   InviteChannel,
   DeliveryStatus,
   CreditReason,
+  RoundType,
+  HrDecision,
 } from "@prisma/client";
 
 export {
@@ -28,10 +30,88 @@ export {
   InviteChannel,
   DeliveryStatus,
   CreditReason,
+  RoundType,
+  HrDecision,
 };
 
 /** Minutes of interview time bought by one credit. */
 export const MINUTES_PER_CREDIT = 15;
+
+/**
+ * Flat charge for one written case-study round: question generation plus the
+ * evaluation and AI-usage analysis. Kept in credits so pricing stays one table.
+ */
+export const WRITTEN_ROUND_CREDITS = 1;
+
+export const ROUND_TYPE_CONFIG: Record<RoundType, { label: string; short: string; description: string }> = {
+  AI_INTERVIEW: {
+    label: "AI voice interview",
+    short: "AI interview",
+    description: "A live, spoken interview with an AI interviewer on camera.",
+  },
+  WRITTEN: {
+    label: "Written case study",
+    short: "Written",
+    description:
+      "Up to 3 case-study questions tailored to the JD and the candidate's resume, answered in writing or by document upload, with AI-usage detection.",
+  },
+};
+
+export const HR_DECISION_CONFIG: Record<HrDecision, { label: string; className: string }> = {
+  PENDING: { label: "Pending review", className: "text-slate-700 bg-slate-100" },
+  ADVANCE: { label: "Recommended for next round", className: "text-green-700 bg-green-100" },
+  HOLD: { label: "On hold", className: "text-amber-700 bg-amber-100" },
+  REJECT: { label: "Not progressing", className: "text-red-700 bg-red-100" },
+};
+
+/** One case-study question in WrittenSubmission.questions. */
+export interface WrittenQuestion {
+  id: string;
+  title: string;
+  /** The situation the candidate is placed in. Plain text, may contain line breaks. */
+  scenario: string;
+  /** What the candidate must deliver. */
+  tasks: string[];
+  /** Which round skill this question is designed to assess. */
+  skill: string;
+  /** What a strong answer covers. Recruiter-only — never sent to the candidate. */
+  evaluationFocus: string;
+}
+
+/** Facts read from an uploaded document's own metadata. */
+export interface DocumentMeta {
+  application?: string;
+  /** Minutes the file was open for editing, as Word records it. */
+  totalEditingMinutes?: number;
+  revision?: number;
+  createdAt?: string;
+  modifiedAt?: string;
+  wordCount: number;
+}
+
+/** One answer in WrittenSubmission.answers. */
+export interface WrittenAnswer {
+  questionId: string;
+  text: string;
+  fileName?: string | null;
+  fileUrl?: string | null;
+  /** Text extracted from the uploaded file. */
+  fileText?: string | null;
+  fileMeta?: DocumentMeta | null;
+  fileUploadedAt?: string | null;
+}
+
+/** Client-observed writing behaviour for one question. */
+export interface WrittenTelemetry {
+  typedChars: number;
+  pastedChars: number;
+  pasteCount: number;
+  largestPaste: number;
+  keystrokes: number;
+  activeSeconds: number;
+  /** Seconds from the question first being opened to the first keystroke or paste. */
+  secondsToFirstInput: number | null;
+}
 
 /** GST is split 9% CGST + 9% SGST for intra-state Indian billing. */
 export const CGST_RATE = 0.09;
@@ -291,6 +371,10 @@ export interface QuestionAnalysis {
   response: string;
   verdict: "STRONG" | "ADEQUATE" | "WEAK" | "NOT_ANSWERED";
   notes: string;
+  /** Written rounds only: 0–10 merit of this answer. */
+  score?: number;
+  /** Written rounds only: authenticity observations for this answer. */
+  aiUsageNotes?: string;
 }
 
 /** Shape of Applicant.parsedResume. */

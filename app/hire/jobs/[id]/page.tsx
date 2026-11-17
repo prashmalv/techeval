@@ -41,7 +41,7 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
       interviews: {
         include: {
           applicant: { select: { id: true, name: true, email: true } },
-          round: { select: { id: true, name: true } },
+          round: { select: { id: true, name: true, type: true } },
           evaluation: { select: { recommendation: true, overallScore: true } },
           inviteLogs: {
             orderBy: { sentAt: "desc" },
@@ -143,6 +143,8 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
         rounds={job.rounds.map((r) => ({
           id: r.id,
           name: r.name,
+          type: r.type,
+          questionCount: r.questionCount,
           sequence: r.sequence,
           durationMinutes: r.durationMinutes,
           mustHaveSkills: r.mustHaveSkills,
@@ -164,6 +166,7 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
           relevancyScore: ja.relevancyScore,
           relevancyNotes: ja.relevancyNotes,
           interviewCount: ja.applicant._count.interviews,
+          hrDecision: ja.hrDecision,
           appliedAt: ja.appliedAt.toISOString(),
         }))}
         interviews={job.interviews.map((i) => ({
@@ -171,10 +174,11 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
           status: i.status,
           scheduledAt: i.scheduledAt.toISOString(),
           expiresAt: i.expiresAt.toISOString(),
-          joinUrl: interviewJoinUrl(i.accessToken),
+          joinUrl: interviewJoinUrl(i.accessToken, i.round.type),
           applicantName: i.applicant.name,
           applicantEmail: i.applicant.email,
           roundName: i.round.name,
+          roundType: i.round.type,
           recommendation: i.evaluation?.recommendation ?? null,
           overallScore: i.evaluation?.overallScore ?? null,
           inviteLogs: i.inviteLogs.map((l) => ({
@@ -188,6 +192,7 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
         interviewers={interviewers}
         initialTab={searchParams.tab}
         creditBalance={ctx.creditBalance}
+        unlimitedCredits={ctx.unlimitedCredits}
       />
     </div>
   );

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { format } from "date-fns";
-import { CalendarClock, ChevronLeft, Clock, Monitor, ShieldAlert } from "lucide-react";
+import { CalendarClock, ChevronLeft, Clock, FileBarChart, Monitor, ShieldAlert } from "lucide-react";
+import { generateSasUrl } from "@/lib/azure-storage";
 import prisma from "@/lib/prisma";
 import { getOrgContext } from "@/lib/org";
 import { interviewJoinUrl } from "@/lib/tokens";
@@ -11,8 +12,13 @@ import {
   RECOMMENDATION_BADGE,
   type QuestionAnalysis,
   type SkillScore,
+  type WrittenAnswer,
+  type WrittenQuestion,
+  type WrittenTelemetry,
 } from "@/types/interview";
 import InterviewReportTabs from "./InterviewReportTabs";
+import WrittenQuestionsPanel from "./WrittenQuestionsPanel";
+import WrittenReport from "./WrittenReport";
 import CopyField from "../../_components/CopyField";
 
 export default async function InterviewDetailPage({ params }: { params: { id: string } }) {
@@ -29,10 +35,26 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
       evaluation: true,
       messages: { orderBy: { sequence: "asc" } },
       proctorEvents: { orderBy: { occurredAt: "asc" } },
+      written: true,
     },
   });
 
   if (!interview) notFound();
+
+  const isWritten = interview.round.type === "WRITTEN";
+  const candidateLink = await prisma.jobApplicant.findUnique({
+    where: { jobId_applicantId: { jobId: interview.jobId, applicantId: interview.applicantId } },
+    select: { id: true },
+  });
+
+  const writtenQuestions = (interview.written?.questions ?? null) as unknown as WrittenQuestion[] | null;
+  const writtenAnswers = await Promise.all(
+    ((interview.written?.answers ?? []) as unknown as WrittenAnswer[]).map(async (a) => ({
+      ...a,
+      // Answer documents live in a private container; links are short-lived.
+      fileLink: a.fileUrl ? await generateSasUrl(a.fileUrl, 60) : null,
+    }))
+  );
 
   const evaluation = interview.evaluation;
   const rec = evaluation ? RECOMMENDATION_BADGE[evaluation.recommendation] : null;
@@ -87,8 +109,26 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
             <Monitor size={13} /> Round: {interview.round.name}
           </span>
           {interview.aiInterviewer && <span>Interviewer: {interview.aiInterviewer.name}</span>}
+          {isWritten && <span>Written case study · {interview.round.questionCount} question(s)</span>}
+          {candidateLink && (
+            <Link
+              href={`/hire/candidates/${candidateLink.id}`}
+              className="flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-700"
+            >
+              <FileBarChart size={13} /> Full candidate report (all rounds)
+            </Link>
+          )}
         </div>
       </div>
+
+      {isWritten && (interview.status !== "COMPLETED" || !evaluation) && (
+        <WrittenQuestionsPanel
+          interviewId={interview.id}
+          initialQuestions={writtenQuestions}
+          editable={interview.status === "SCHEDULED"}
+          status={interview.status}
+        />
+      )}
 
       {evaluation ? (
         <>
@@ -119,10 +159,12 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
 
             <div className="border-t border-slate-200 pt-4">
               <div className="text-xs uppercase tracking-wide text-slate-400 mb-2">
-                Proctoring analysis
+                {isWritten ? "Browser monitoring" : "Proctoring analysis"}
               </div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-sm text-slate-500">Cheating detected:</span>
+                <span className="text-sm text-slate-500">
+                  {isWritten ? "AI use flagged:" : "Cheating detected:"}
+                </span>
                 <span
                   className={`text-sm font-bold ${
                     evaluation.cheatingDetected ? "text-red-600" : "text-emerald-600"
@@ -138,6 +180,25 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
             </div>
           </div>
 
+          {isWritten ? (
+            <WrittenReport
+              contentScore={evaluation.contentScore}
+              overallScore={evaluation.overallScore}
+              communicationScore={evaluation.communicationScore}
+              aiUsageLikelihood={evaluation.aiUsageLikelihood}
+              aiUsageAnalysis={evaluation.aiUsageAnalysis}
+              aiUsageSignals={evaluation.aiUsageSignals}
+              consistencyNotes={evaluation.consistencyNotes}
+              suggestedCrossQuestions={evaluation.suggestedCrossQuestions}
+              skillScores={evaluation.skillScores as unknown as SkillScore[]}
+              questionAnalysis={evaluation.questionAnalysis as unknown as QuestionAnalysis[]}
+              strengths={evaluation.strengths}
+              areasForGrowth={evaluation.areasForGrowth}
+              questions={writtenQuestions ?? []}
+              answers={writtenAnswers}
+              telemetry={(interview.written?.telemetry ?? {}) as unknown as Record<string, WrittenTelemetry>}
+            />
+          ) : (
           <InterviewReportTabs
             skillScores={evaluation.skillScores as unknown as SkillScore[]}
             questionAnalysis={evaluation.questionAnalysis as unknown as QuestionAnalysis[]}
@@ -153,6 +214,7 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
             interviewerName={interview.aiInterviewer?.name ?? "Interviewer"}
             candidateName={interview.applicant.name}
           />
+          )}
         </>
       ) : (
         <div className="card p-8 text-center mb-6">
@@ -170,7 +232,7 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
             <div className="mt-5 max-w-lg mx-auto text-left">
               <label className="label text-xs">Candidate join link</label>
               <CopyField
-                value={interviewJoinUrl(interview.accessToken)}
+                value={interviewJoinUrl(interview.accessToken, interview.round.type)}
                 hint={`Valid until ${format(interview.expiresAt, "d MMM yyyy, h:mm a")}`}
               />
             </div>

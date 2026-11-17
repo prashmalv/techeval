@@ -20,6 +20,13 @@ export async function POST(_req: NextRequest, { params }: { params: { token: str
 
   const session = result.session;
 
+  if (session.round.type === "WRITTEN") {
+    return NextResponse.json(
+      { error: "This link is for a written round.", reason: "WRONG_ROUND_TYPE" },
+      { status: 400 }
+    );
+  }
+
   // Already running — hand back current state so the client can resume.
   if (session.status === "IN_PROGRESS") {
     return NextResponse.json({

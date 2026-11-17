@@ -103,6 +103,16 @@ async function main() {
     console.log(`ℹ️  Organisation already exists: ${org.name}`);
   }
 
+  // The platform owner's org runs its own hiring without buying credits.
+  // Client orgs keep paying per credit (see CREDIT_PACKS).
+  if (!org.unlimitedCredits) {
+    org = await prisma.organization.update({
+      where: { id: org.id },
+      data: { unlimitedCredits: true },
+    });
+    console.log(`✅ ${org.name} set to unlimited credits (platform owner)`);
+  }
+
   for (const template of STARTER_INTERVIEWERS) {
     const existing = await prisma.aIInterviewer.findFirst({
       where: { orgId: org.id, name: template.name },

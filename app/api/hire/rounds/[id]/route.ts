@@ -7,6 +7,7 @@ import { apiError, cleanTags, notFound } from "@/lib/api";
 const patchSchema = z.object({
   name: z.string().min(2).max(80).optional(),
   durationMinutes: z.coerce.number().int().min(5).max(120).optional(),
+  questionCount: z.coerce.number().int().min(1).max(3).optional(),
   mustHaveSkills: z.array(z.string()).optional(),
   goodToHaveSkills: z.array(z.string()).optional(),
   questionGuidance: z.string().max(4000).nullable().optional(),

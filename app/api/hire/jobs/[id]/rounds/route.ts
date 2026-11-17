@@ -6,6 +6,8 @@ import { apiError, cleanTags, notFound } from "@/lib/api";
 
 const roundSchema = z.object({
   name: z.string().min(2, "Round name is required").max(80),
+  type: z.enum(["AI_INTERVIEW", "WRITTEN"]).default("AI_INTERVIEW"),
+  questionCount: z.coerce.number().int().min(1).max(3).default(3),
   durationMinutes: z.coerce.number().int().min(5).max(120),
   mustHaveSkills: z.array(z.string()).min(1, "Add at least one must-have skill"),
   goodToHaveSkills: z.array(z.string()).default([]),
@@ -68,12 +70,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       data: {
         jobId: params.id,
         name: data.name.trim(),
+        type: data.type,
+        questionCount: data.questionCount,
         sequence: (last?.sequence ?? 0) + 1,
         durationMinutes: data.durationMinutes,
         mustHaveSkills: cleanTags(data.mustHaveSkills),
         goodToHaveSkills: cleanTags(data.goodToHaveSkills),
         questionGuidance: data.questionGuidance || null,
-        aiInterviewerId: data.aiInterviewerId || null,
+        // Written rounds have no interviewer; a stray id from the form is dropped.
+        aiInterviewerId: data.type === "WRITTEN" ? null : data.aiInterviewerId || null,
       },
     });
 

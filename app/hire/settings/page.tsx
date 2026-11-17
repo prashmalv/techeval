@@ -30,7 +30,10 @@ export default async function SettingsPage() {
     { label: "Jobs", value: String(org._count.jobs) },
     { label: "Applicants", value: String(org._count.applicants) },
     { label: "Interviews", value: String(org._count.interviews) },
-    { label: "Credit balance", value: org.creditBalance.toFixed(2) },
+    {
+      label: "Credit balance",
+      value: org.unlimitedCredits ? "Unlimited (platform owner)" : org.creditBalance.toFixed(2),
+    },
   ];
 
   return (

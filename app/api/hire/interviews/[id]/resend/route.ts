@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       include: {
         applicant: true,
         job: { select: { title: true } },
-        round: { select: { name: true, durationMinutes: true } },
+        round: { select: { name: true, durationMinutes: true, type: true, questionCount: true } },
       },
     });
     if (!interview) return notFound("Interview");
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       );
     }
 
-    const joinUrl = interviewJoinUrl(accessToken);
+    const joinUrl = interviewJoinUrl(accessToken, interview.round.type);
 
     const result = await sendInterviewInvite({
       to: interview.applicant.email,
@@ -76,6 +76,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       jobTitle: interview.job.title,
       roundName: interview.round.name,
       durationMinutes: interview.round.durationMinutes,
+      roundType: interview.round.type,
+      questionCount: interview.round.questionCount,
       scheduledAt: interview.scheduledAt,
       expiresAt,
       joinUrl,

@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 
     return NextResponse.json({
       interview,
-      joinUrl: interviewJoinUrl(interview.accessToken),
+      joinUrl: interviewJoinUrl(interview.accessToken, interview.round.type),
     });
   } catch (err) {
     return apiError(err, "Failed to load interview");

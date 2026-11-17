@@ -51,6 +51,8 @@ export interface InterviewInviteParams {
   jobTitle: string;
   roundName: string;
   durationMinutes: number;
+  roundType?: "AI_INTERVIEW" | "WRITTEN";
+  questionCount?: number;
   scheduledAt: Date;
   expiresAt: Date;
   joinUrl: string;
@@ -62,6 +64,20 @@ export interface SendResult {
   error?: string;
 }
 
+/** Escapes a value interpolated into email HTML. Names come from recruiter input. */
+function esc(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function portalUrl(): string {
+  const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
+  return `${base}/login?callbackUrl=${encodeURIComponent("/candidate/dashboard")}`;
+}
+
 /**
  * Sends the candidate their interview link.
  *
@@ -71,28 +87,42 @@ export interface SendResult {
 export async function sendInterviewInvite(
   params: InterviewInviteParams
 ): Promise<SendResult> {
+  const written = params.roundType === "WRITTEN";
   const subject = `${params.orgName}: Your ${params.roundName} for ${params.jobTitle}`;
+  const portal = portalUrl();
+  const when = format(params.scheduledAt, "EEEE, d MMMM yyyy 'at' h:mm a");
+  const until = format(params.expiresAt, "d MMM yyyy, h:mm a");
 
-  const body = `
-    <p>Hi ${params.candidateName},</p>
-    <p>You have been invited to an AI-led interview for the <strong>${params.jobTitle}</strong> role at ${params.orgName}.</p>
-
-    <div class="meta">
-      <div><strong>Round:</strong> ${params.roundName}</div>
-      <div><strong>Scheduled for:</strong> ${format(params.scheduledAt, "EEEE, d MMMM yyyy 'at' h:mm a")}</div>
-      <div><strong>Duration:</strong> about ${params.durationMinutes} minutes</div>
-      <div><strong>Link valid until:</strong> ${format(params.expiresAt, "d MMM yyyy, h:mm a")}</div>
-    </div>
-
-    <a href="${params.joinUrl}" class="cta">Join the interview</a>
-
-    <p style="margin-top:22px;"><strong>Before you join</strong></p>
-    <ul class="checklist">
+  const checklist = written
+    ? `
+      <li>You will get ${params.questionCount ?? 3} case-study question(s) based on the role and your experience, and ${params.durationMinutes} minutes to answer once you start.</li>
+      <li>Type your answers, paste them from your own draft, or upload a PDF/Word document.</li>
+      <li>Use of ChatGPT, Copilot or any other AI tool to write your answers is not allowed. Every submission is analysed for AI-generated content, and that analysis affects your score.</li>
+      <li>Write from your own experience — specific, honest answers beat polished generic ones.</li>`
+    : `
       <li>Use a laptop or desktop with Chrome, Edge or Safari.</li>
       <li>Allow camera and microphone access when prompted — both are required.</li>
       <li>Sit in a quiet, well-lit room where you are alone and clearly visible.</li>
       <li>The session is recorded and monitored. Another person on camera, another voice, or switching tabs will be flagged in your report.</li>
-      <li>Speak your answers naturally — the interviewer will ask follow-up questions.</li>
+      <li>Speak your answers naturally — the interviewer will ask follow-up questions.</li>`;
+
+  const body = `
+    <p>Hi ${esc(params.candidateName)},</p>
+    <p>You have been invited to ${written ? "a written case-study round" : "an AI-led interview"} for the <strong>${esc(params.jobTitle)}</strong> role at ${esc(params.orgName)}.</p>
+
+    <div class="meta">
+      <div><strong>Round:</strong> ${esc(params.roundName)}</div>
+      <div><strong>${written ? "Available from" : "Scheduled for"}:</strong> ${when}</div>
+      <div><strong>${written ? "Time to answer" : "Duration"}:</strong> about ${params.durationMinutes} minutes</div>
+      <div><strong>Link valid until:</strong> ${until}</div>
+    </div>
+
+    <a href="${params.joinUrl}" class="cta">${written ? "Open the case study" : "Join the interview"}</a>
+
+    <p style="margin-top:14px;font-size:13px;color:#475569;">You can also sign in to the candidate portal with this email address (<strong>${esc(params.to)}</strong>) to see and complete all your rounds in one place: <a href="${portal}">${portal}</a></p>
+
+    <p style="margin-top:22px;"><strong>Before you start</strong></p>
+    <ul class="checklist">${checklist}
     </ul>
 
     <p class="note">This link is personal to you. Do not forward it. If the timing does not work, reply to this email and the hiring team will reschedule.</p>
@@ -103,19 +133,21 @@ export async function sendInterviewInvite(
       from: FROM,
       to: params.to,
       subject,
-      html: shell(`Interview invitation — ${params.jobTitle}`, body),
+      html: shell(`${written ? "Case study" : "Interview invitation"} — ${esc(params.jobTitle)}`, body),
       text: `Hi ${params.candidateName},
 
-You have been invited to an AI-led interview for the ${params.jobTitle} role at ${params.orgName}.
+You have been invited to ${written ? "a written case-study round" : "an AI-led interview"} for the ${params.jobTitle} role at ${params.orgName}.
 
 Round: ${params.roundName}
-Scheduled for: ${format(params.scheduledAt, "EEEE, d MMMM yyyy 'at' h:mm a")}
-Duration: about ${params.durationMinutes} minutes
-Link valid until: ${format(params.expiresAt, "d MMM yyyy, h:mm a")}
+${written ? "Available from" : "Scheduled for"}: ${when}
+${written ? "Time to answer" : "Duration"}: about ${params.durationMinutes} minutes
+Link valid until: ${until}
 
-Join here: ${params.joinUrl}
+Open here: ${params.joinUrl}
 
-Before you join: use a laptop with Chrome/Edge/Safari, allow camera and microphone access, and sit alone in a quiet, well-lit room. The session is recorded and monitored.
+Or sign in to the candidate portal with ${params.to} to see all your rounds: ${portal}
+
+${written ? "Use of AI tools to write your answers is not allowed; submissions are analysed for AI-generated content." : "Before you join: use a laptop with Chrome/Edge/Safari, allow camera and microphone access, and sit alone in a quiet, well-lit room. The session is recorded and monitored."}
 
 This link is personal to you — please do not forward it.`,
     });
@@ -127,6 +159,33 @@ This link is personal to you — please do not forward it.`,
       subject,
       error: err instanceof Error ? err.message : "Unknown mail error",
     };
+  }
+}
+
+/** One-time code proving a candidate owns their email before we show their interviews. */
+export async function sendEmailOtp(params: {
+  to: string;
+  name: string;
+  code: string;
+}): Promise<SendResult> {
+  const subject = `Your RLAI TechEval verification code: ${params.code}`;
+  const body = `
+    <p>Hi ${esc(params.name)},</p>
+    <p>Use this code to verify your email and see the interview rounds scheduled for you:</p>
+    <p style="font-size:30px;font-weight:700;letter-spacing:8px;color:#312e81;margin:18px 0;">${params.code}</p>
+    <p class="note">The code expires in 10 minutes. If you did not request it, you can ignore this email.</p>
+  `;
+  try {
+    await createTransporter().sendMail({
+      from: FROM,
+      to: params.to,
+      subject,
+      html: shell("Verify your email", body),
+      text: `Your RLAI TechEval verification code is ${params.code}. It expires in 10 minutes.`,
+    });
+    return { ok: true, subject };
+  } catch (err) {
+    return { ok: false, subject, error: err instanceof Error ? err.message : "Unknown mail error" };
   }
 }
 

@@ -14,6 +14,8 @@ export interface OrgContext {
   orgName: string;
   orgSlug: string;
   creditBalance: number;
+  /** Platform owner's org: never blocked or charged for interviews. */
+  unlimitedCredits: boolean;
   role: OrgRole;
 }
 
@@ -58,6 +60,7 @@ export async function getOrgContext(): Promise<OrgContext | null> {
     orgName: active.org.name,
     orgSlug: active.org.slug,
     creditBalance: active.org.creditBalance,
+    unlimitedCredits: active.org.unlimitedCredits,
     role: active.role,
   };
 }

@@ -129,3 +129,59 @@ Split the skills into must-have and good-to-have for THIS round, and keep the to
     maxTokens: 8000,
   });
 }
+
+export interface ParsedJd {
+  title: string;
+  level: "INTERN" | "JUNIOR" | "MID" | "SENIOR" | "LEAD" | "PRINCIPAL" | "EXECUTIVE";
+  minExperience: number;
+  maxExperience: number;
+  requiredSkills: string[];
+  /** The JD itself, reformatted as simple HTML without changing its substance. */
+  description: string;
+}
+
+const PARSED_JD_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string", description: "The job title as written in the JD." },
+    level: {
+      type: "string",
+      enum: ["INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "PRINCIPAL", "EXECUTIVE"],
+      description:
+        "Seniority implied by the title and experience: JUNIOR 1–3 yrs, MID 3–5, SENIOR 5–8, LEAD 8–12, PRINCIPAL 12+.",
+    },
+    minExperience: { type: "number", description: "Minimum years required; 0 if not stated." },
+    maxExperience: {
+      type: "number",
+      description: "Maximum years; if only a minimum is given, use minimum + 3.",
+    },
+    requiredSkills: {
+      type: "array",
+      items: { type: "string" },
+      description: "8–15 concrete technical skills, tools or platforms the JD requires, most important first.",
+    },
+    description: {
+      type: "string",
+      description:
+        "The full JD rewritten as simple HTML using only <p>, <strong>, <ul> and <li>. Keep every responsibility and requirement; do not add anything that is not in the source.",
+    },
+  },
+  required: ["title", "level", "minExperience", "maxExperience", "requiredSkills", "description"],
+  additionalProperties: false,
+};
+
+/** Turns an uploaded JD document's text into the fields of the Create Job form. */
+export async function parseJobDescription(text: string): Promise<ParsedJd> {
+  const result = await generateJson<ParsedJd>({
+    system:
+      "You extract structured hiring data from job descriptions. You never invent requirements that are not in the source text.",
+    prompt: `Extract the job details from this job description.\n\n---\n${text.slice(0, 20000)}\n---`,
+    schema: PARSED_JD_SCHEMA,
+    tier: "fast",
+    maxTokens: 8000,
+  });
+
+  const min = Math.max(0, Math.min(50, result.minExperience || 0));
+  const max = Math.max(min, Math.min(50, result.maxExperience || min));
+  return { ...result, minExperience: min, maxExperience: max };
+}

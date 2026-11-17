@@ -113,8 +113,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const interviewerId = data.aiInterviewerId || round.aiInterviewerId;
-    if (!interviewerId) {
+    const isWritten = round.type === "WRITTEN";
+
+    // Written rounds have no interviewer; AI rounds must have one.
+    const interviewerId = isWritten ? null : data.aiInterviewerId || round.aiInterviewerId;
+    if (!isWritten && !interviewerId) {
       return NextResponse.json(
         {
           error:
@@ -124,10 +127,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const interviewer = await prisma.aIInterviewer.findFirst({
-      where: { id: interviewerId, orgId: ctx.orgId, isActive: true },
-    });
-    if (!interviewer) return notFound("AI interviewer");
+    const interviewer = interviewerId
+      ? await prisma.aIInterviewer.findFirst({
+          where: { id: interviewerId, orgId: ctx.orgId, isActive: true },
+        })
+      : null;
+    if (interviewerId && !interviewer) return notFound("AI interviewer");
 
     // Applicants must belong to this org AND be on this job.
     const applicantLinks = await prisma.jobApplicant.findMany({
@@ -146,13 +151,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const credits = await checkCredits(ctx.orgId, round.durationMinutes);
-    const totalRequired = Math.round(credits.required * applicantLinks.length * 100) / 100;
+    const credits = await checkCredits(
+      ctx.orgId,
+      round.durationMinutes,
+      round.type,
+      applicantLinks.length
+    );
+    const totalRequired = credits.required;
 
-    if (credits.balance < totalRequired) {
+    if (!credits.ok) {
       return NextResponse.json(
         {
-          error: `Not enough credits. Scheduling ${applicantLinks.length} interview(s) of ${round.durationMinutes} min needs ${totalRequired} credits, but only ${credits.balance} are available.`,
+          error: `Not enough credits. Scheduling ${applicantLinks.length} ${isWritten ? "written round(s)" : `interview(s) of ${round.durationMinutes} min`} needs ${totalRequired} credits, but only ${credits.balance} are available.`,
           creditsRequired: totalRequired,
           creditsAvailable: credits.balance,
         },
@@ -182,15 +192,17 @@ export async function POST(req: NextRequest) {
           jobId: round.jobId,
           roundId: round.id,
           applicantId: link.applicantId,
-          aiInterviewerId: interviewer.id,
+          aiInterviewerId: interviewer?.id ?? null,
           accessToken,
           scheduledAt: data.scheduledAt,
           expiresAt,
           status: "SCHEDULED",
+          // Questions are generated later — on HR review or when the candidate opens it.
+          ...(isWritten ? { written: { create: {} } } : {}),
         },
       });
 
-      const joinUrl = interviewJoinUrl(accessToken);
+      const joinUrl = interviewJoinUrl(accessToken, round.type);
       let inviteSent = false;
       let inviteError: string | undefined;
 
@@ -202,6 +214,8 @@ export async function POST(req: NextRequest) {
           jobTitle: round.job.title,
           roundName: round.name,
           durationMinutes: round.durationMinutes,
+          roundType: round.type,
+          questionCount: round.questionCount,
           scheduledAt: data.scheduledAt,
           expiresAt,
           joinUrl,

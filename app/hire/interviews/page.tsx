@@ -42,7 +42,7 @@ export default async function InterviewsPage({ searchParams }: Props) {
       include: {
         applicant: { select: { name: true, email: true } },
         job: { select: { id: true, title: true } },
-        round: { select: { name: true } },
+        round: { select: { name: true, type: true } },
         evaluation: { select: { recommendation: true, overallScore: true } },
         inviteLogs: {
           orderBy: { sentAt: "desc" },
@@ -139,10 +139,11 @@ export default async function InterviewsPage({ searchParams }: Props) {
             status: i.status,
             scheduledAt: i.scheduledAt.toISOString(),
             expiresAt: i.expiresAt.toISOString(),
-            joinUrl: interviewJoinUrl(i.accessToken),
+            joinUrl: interviewJoinUrl(i.accessToken, i.round.type),
             applicantName: i.applicant.name,
             applicantEmail: i.applicant.email,
             roundName: `${i.job.title} · ${i.round.name}`,
+            roundType: i.round.type,
             recommendation: i.evaluation?.recommendation ?? null,
             overallScore: i.evaluation?.overallScore ?? null,
             inviteLogs: i.inviteLogs.map((l) => ({

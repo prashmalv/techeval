@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { redirect } from "next/navigation";
 import { format } from "date-fns";
 import { AlertCircle, CalendarClock, CheckCircle2, Clock } from "lucide-react";
 import { resolveLiveSession } from "@/lib/live/session";
@@ -39,6 +40,7 @@ export default async function LiveInterviewPage({ params }: { params: { token: s
   }
 
   const session = result.session;
+  if (session.round.type === "WRITTEN") redirect(`/written/${params.token}`);
   const ctx = buildInterviewerContext(session);
 
   return (

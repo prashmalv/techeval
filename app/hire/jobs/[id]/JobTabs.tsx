@@ -31,6 +31,7 @@ interface Props {
   interviewers: InterviewerOption[];
   initialTab?: string;
   creditBalance: number;
+  unlimitedCredits: boolean;
 }
 
 export default function JobTabs({
@@ -41,6 +42,7 @@ export default function JobTabs({
   interviewers,
   initialTab,
   creditBalance,
+  unlimitedCredits,
 }: Props) {
   const [tab, setTab] = useState<TabId>(
     TABS.some((t) => t.id === initialTab) ? (initialTab as TabId) : "details"
@@ -76,6 +78,7 @@ export default function JobTabs({
             interviewers={interviewers}
             applicants={applicants}
             creditBalance={creditBalance}
+            unlimitedCredits={unlimitedCredits}
           />
         )}
         {tab === "applicants" && (

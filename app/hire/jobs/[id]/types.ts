@@ -1,5 +1,7 @@
 import type {
   DeliveryStatus,
+  HrDecision,
+  RoundType,
   HireRecommendation,
   InterviewStatus,
   InterviewerStyle,
@@ -29,6 +31,8 @@ export interface JobView {
 export interface RoundView {
   id: string;
   name: string;
+  type: RoundType;
+  questionCount: number;
   sequence: number;
   durationMinutes: number;
   mustHaveSkills: string[];
@@ -51,6 +55,7 @@ export interface ApplicantView {
   relevancyScore: number | null;
   relevancyNotes: string | null;
   interviewCount: number;
+  hrDecision: HrDecision;
   appliedAt: string;
 }
 
@@ -72,6 +77,7 @@ export interface InterviewView {
   applicantName: string;
   applicantEmail: string;
   roundName: string;
+  roundType: RoundType;
   recommendation: HireRecommendation | null;
   overallScore: number | null;
   inviteLogs: InviteLogView[];

@@ -15,11 +15,12 @@ export default async function HireLayout({ children }: { children: React.ReactNo
   return (
     <div className="min-h-screen bg-slate-50 flex">
       <HireSidebar />
-      <div className="flex-1 md:ml-60 min-h-screen flex flex-col">
+      <div className="flex-1 md:ml-60 print:!ml-0 min-h-screen flex flex-col">
         <HireTopBar
           orgs={orgs}
           activeOrgId={ctx.orgId}
           creditBalance={ctx.creditBalance}
+          unlimitedCredits={ctx.unlimitedCredits}
           userName={ctx.userName}
         />
         <main className="flex-1">{children}</main>

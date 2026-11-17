@@ -46,6 +46,7 @@ async function loadInterview(accessToken: string) {
       round: true,
       aiInterviewer: true,
       messages: { orderBy: { sequence: "asc" } },
+      written: true,
     },
   });
 }
@@ -110,7 +111,9 @@ export async function resolveLiveSession(
 
   // Expiry is checked before the status set so a lapsed link always reads as
   // expired rather than "wrong state".
-  if (session.expiresAt < new Date()) {
+  // A session already under way is never cut off by its link expiring — the
+  // round's own time limit governs it from here.
+  if (session.expiresAt < new Date() && session.status !== "IN_PROGRESS") {
     // Record the lapse once so the recruiter's list stops showing it as pending.
     if (session.status === "SCHEDULED") {
       await prisma.interview.update({
