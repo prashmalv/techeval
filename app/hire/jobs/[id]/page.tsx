@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { getOrgContext } from "@/lib/org";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { interviewJoinUrl } from "@/lib/tokens";
+import { generateSasUrl } from "@/lib/azure-storage";
 import {
   JOB_STATUS_BADGE,
   JOB_LEVEL_CONFIG,
@@ -60,6 +61,14 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
     select: { id: true, name: true, headline: true, style: true },
     orderBy: { name: "asc" },
   });
+
+  const signedResumes = new Map<string, string>();
+  await Promise.all(
+    job.applicants.map(async (ja) => {
+      const url = ja.applicant.resumeUrl;
+      if (url) signedResumes.set(url, await generateSasUrl(url, 120));
+    })
+  );
 
   const activeRounds = job.rounds.filter((r) => !r.isArchived);
   const scheduledCount = job.interviews.filter(
@@ -162,7 +171,7 @@ export default async function JobDetailPage({ params, searchParams }: Props) {
           email: ja.applicant.email,
           countryCode: ja.applicant.countryCode,
           phone: ja.applicant.phone,
-          resumeUrl: ja.applicant.resumeUrl,
+          resumeUrl: ja.applicant.resumeUrl ? signedResumes.get(ja.applicant.resumeUrl) ?? null : null,
           relevancyScore: ja.relevancyScore,
           relevancyNotes: ja.relevancyNotes,
           interviewCount: ja.applicant._count.interviews,

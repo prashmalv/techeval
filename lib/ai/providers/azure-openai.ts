@@ -2,6 +2,9 @@ import { AzureOpenAI } from "openai";
 import { AiOutputError } from "./types";
 import type { AiProvider, JsonRequest, ModelTier } from "./types";
 
+/** Upper bound on completion tokens per request; gpt-4o-class deployments cap at 16,384. */
+const MAX_COMPLETION_TOKENS = Number(process.env.AZURE_OPENAI_MAX_COMPLETION_TOKENS) || 16384;
+
 const clients = new Map<ModelTier, AzureOpenAI>();
 
 /**
@@ -136,7 +139,9 @@ export const azureOpenAiProvider: AiProvider = {
 
     const response = await client(req.tier).chat.completions.create({
       model: deployment(req.tier),
-      max_tokens: req.maxTokens,
+      // Callers size budgets for the largest models; never ask a deployment for
+      // more than it can return, or Azure rejects the whole request.
+      max_tokens: Math.min(req.maxTokens, MAX_COMPLETION_TOKENS),
       messages: [
         { role: "system", content: req.system },
         { role: "user", content: userContent },

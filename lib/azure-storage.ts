@@ -1,4 +1,4 @@
-import { BlobServiceClient, ContainerClient } from "@azure/storage-blob";
+import { BlobSASPermissions, BlobServiceClient, ContainerClient } from "@azure/storage-blob";
 
 function getContainerClient(containerName: string): ContainerClient {
   const connectionString = process.env.AZURE_STORAGE_CONNECTION_STRING;
@@ -133,12 +133,15 @@ export async function generateSasUrl(
     expiresOn.setMinutes(expiresOn.getMinutes() + expiresInMinutes);
 
     const sasUrl = await blobClient.generateSasUrl({
-      permissions: { read: true } as never,
+      // Must be a BlobSASPermissions instance: a plain object serialises to
+      // "[object Object]" and the SDK rejects it, silently leaving links unsigned.
+      permissions: BlobSASPermissions.parse("r"),
       expiresOn,
     });
 
     return sasUrl;
-  } catch {
+  } catch (err) {
+    console.error("Could not sign blob URL:", err);
     return blobUrl;
   }
 }

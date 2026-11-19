@@ -19,6 +19,7 @@ import {
 import InterviewReportTabs from "./InterviewReportTabs";
 import WrittenQuestionsPanel from "./WrittenQuestionsPanel";
 import WrittenReport from "./WrittenReport";
+import RetryEvaluationButton from "./RetryEvaluationButton";
 import CopyField from "../../_components/CopyField";
 
 export default async function InterviewDetailPage({ params }: { params: { id: string } }) {
@@ -40,6 +41,15 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
   });
 
   if (!interview) notFound();
+
+  // Interview artifacts live in a private container; hand the browser
+  // short-lived signed links instead of raw blob URLs.
+  await Promise.all(
+    interview.proctorEvents.map(async (e) => {
+      if (e.screenshotUrl) e.screenshotUrl = await generateSasUrl(e.screenshotUrl, 120);
+    })
+  );
+  if (interview.videoUrl) interview.videoUrl = await generateSasUrl(interview.videoUrl, 120);
 
   const isWritten = interview.round.type === "WRITTEN";
   const candidateLink = await prisma.jobApplicant.findUnique({
@@ -232,8 +242,13 @@ export default async function InterviewDetailPage({ params }: { params: { id: st
               ? "The report is generated once the candidate completes the interview."
               : interview.status === "IN_PROGRESS"
                 ? "This interview is running now. The report appears when it finishes."
-                : "This interview did not produce a report."}
+                : interview.status === "COMPLETED"
+                  ? "Report generation did not finish for this interview. Generate it now — the transcript and evidence are saved."
+                  : "This interview did not produce a report."}
           </p>
+          {interview.status === "COMPLETED" && !isWritten && (
+            <RetryEvaluationButton interviewId={interview.id} />
+          )}
 
           {interview.status === "SCHEDULED" && (
             <div className="mt-5 max-w-lg mx-auto text-left">
