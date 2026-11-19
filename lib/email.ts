@@ -1,23 +1,10 @@
-import nodemailer from "nodemailer";
+import { sendMail } from "@/lib/email/transport";
 import { ApplicationWithDetails, JOB_ROLE_CONFIG, RECOMMENDATION_CONFIG } from "@/types";
 import type { RecommendationLevel } from "@/types";
-
-function createTransporter() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: parseInt(process.env.SMTP_PORT || "587"),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-}
 
 export async function sendHRNotification(
   application: ApplicationWithDetails
 ): Promise<void> {
-  const transporter = createTransporter();
   const hrEmail = process.env.HR_EMAIL || "hr@rightleft.ai";
   const hrCcEmail = process.env.HR_CC_EMAIL;
 
@@ -152,12 +139,12 @@ export async function sendHRNotification(
 
   const rec_label = recConfig?.label || (evaluation?.recommendation ?? "Pending");
 
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || "RLAI Talent <no-reply@rightleft.ai>",
+  const result = await sendMail({
     to: hrEmail,
-    cc: hrCcEmail || undefined,
+    cc: hrCcEmail ? [hrCcEmail] : undefined,
     subject: `[RLAI Eval] ${application.user.name} — ${roleConfig.label} — ${rec_label}`,
     html: htmlBody,
     text: `New candidate evaluation submitted.\n\nCandidate: ${application.user.name}\nRole: ${roleConfig.label}\nEmail: ${application.user.email}\nRecommendation: ${rec_label}\n\nView full evaluation: ${process.env.NEXTAUTH_URL}/admin/applications/${application.id}`,
   });
+  if (!result.ok) throw new Error(result.error ?? "HR notification failed");
 }

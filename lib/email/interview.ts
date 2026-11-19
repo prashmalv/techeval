@@ -1,19 +1,6 @@
-import nodemailer from "nodemailer";
+import { sendMail } from "@/lib/email/transport";
 import { format } from "date-fns";
 
-function createTransporter() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: parseInt(process.env.SMTP_PORT || "587"),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-}
-
-const FROM = process.env.SMTP_FROM || "RLAI Talent <no-reply@rightleft.ai>";
 
 function shell(title: string, body: string): string {
   return `<!DOCTYPE html>
@@ -167,13 +154,11 @@ export async function sendInterviewInvite(
     <p class="note">This link is personal to you. Do not forward it. If the timing does not work, reply to this email and the hiring team will reschedule.</p>
   `;
 
-  try {
-    await createTransporter().sendMail({
-      from: FROM,
-      to: params.to,
-      subject,
-      html: shell(`${multi ? "Interview rounds" : written ? "Case study" : "Interview invitation"} — ${esc(params.jobTitle)}`, body),
-      text: `Hi ${params.candidateName},
+  const result = await sendMail({
+    to: params.to,
+    subject,
+    html: shell(`${multi ? "Interview rounds" : written ? "Case study" : "Interview invitation"} — ${esc(params.jobTitle)}`, body),
+    text: `Hi ${params.candidateName},
 
 You have been invited to ${multi ? `${allRounds.length} assessment rounds` : written ? "a written case-study round" : "an AI-led interview"} for the ${params.jobTitle} role at ${params.orgName}.
 ${multi ? `\n${allRounds.map((r, i) => `Round ${i + 1}: ${r.name} — ${describe(r)}`).join("\n")}\nAll rounds use the link below; the next round opens automatically when you finish one.\n` : ""}
@@ -189,16 +174,8 @@ Or sign in to the candidate portal with ${params.to} to see all your rounds: ${p
 ${written ? "Use of AI tools to write your answers is not allowed; submissions are analysed for AI-generated content." : "Before you join: use a laptop with Chrome/Edge/Safari, allow camera and microphone access, and sit alone in a quiet, well-lit room. The session is recorded and monitored."}
 
 This link is personal to you — please do not forward it.`,
-    });
-
-    return { ok: true, subject };
-  } catch (err) {
-    return {
-      ok: false,
-      subject,
-      error: err instanceof Error ? err.message : "Unknown mail error",
-    };
-  }
+  });
+  return { ok: result.ok, subject, error: result.error };
 }
 
 export interface TeamInviteParams {
@@ -220,25 +197,15 @@ export async function sendTeamInvite(params: TeamInviteParams): Promise<SendResu
     <p class="note">This invitation expires on ${format(params.expiresAt, "d MMM yyyy, h:mm a")}.</p>
   `;
 
-  try {
-    await createTransporter().sendMail({
-      from: FROM,
-      to: params.to,
-      subject,
-      html: shell(`Join ${params.orgName}`, body),
-      text: `${params.inviterName} has invited you to join ${params.orgName} on RLAI TechEval as a ${params.roleLabel}.
+  const result = await sendMail({
+    to: params.to,
+    subject,
+    html: shell(`Join ${params.orgName}`, body),
+    text: `${params.inviterName} has invited you to join ${params.orgName} on RLAI TechEval as a ${params.roleLabel}.
 
 Accept here: ${params.inviteUrl}
 
 This invitation expires on ${format(params.expiresAt, "d MMM yyyy, h:mm a")}.`,
-    });
-
-    return { ok: true, subject };
-  } catch (err) {
-    return {
-      ok: false,
-      subject,
-      error: err instanceof Error ? err.message : "Unknown mail error",
-    };
-  }
+  });
+  return { ok: result.ok, subject, error: result.error };
 }
