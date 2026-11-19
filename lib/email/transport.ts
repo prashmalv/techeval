@@ -76,15 +76,30 @@ async function acsRequest(method: "GET" | "POST", url: string, body = ""): Promi
   });
 }
 
+/**
+ * ACS throttles per minute (an Azure-managed domain allows only a handful of
+ * sends a minute). A 429 is waited out and retried rather than surfaced, so a
+ * recruiter resending to a batch sees the batch go out, just more slowly.
+ */
+const MAX_THROTTLE_RETRIES = 4;
+
+async function sendWithRetry(endpoint: string, body: string): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await acsRequest("POST", `${endpoint}/emails:send?api-version=2023-03-31`, body);
+    if (res.status !== 429 || attempt >= MAX_THROTTLE_RETRIES) return res;
+    const retryAfter = Number(res.headers.get("retry-after"));
+    // ACS often says "retry after 0 seconds" while the minute window is still full.
+    const waitMs = Math.max(Number.isFinite(retryAfter) ? retryAfter * 1000 : 0, 15_000 * (attempt + 1));
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+}
+
 async function sendViaAcs(mail: OutgoingMail): Promise<MailResult> {
   const endpoint = process.env.ACS_ENDPOINT!.replace(/\/$/, "");
   const sender = bareAddress(MAIL_FROM);
   const replyTo = list(process.env.MAIL_REPLY_TO);
 
-  const res = await acsRequest(
-    "POST",
-    `${endpoint}/emails:send?api-version=2023-03-31`,
-    JSON.stringify({
+  const res = await sendWithRetry(endpoint, JSON.stringify({
       senderAddress: sender.address,
       content: { subject: mail.subject, plainText: mail.text, html: mail.html },
       recipients: {
@@ -92,8 +107,7 @@ async function sendViaAcs(mail: OutgoingMail): Promise<MailResult> {
         cc: ccFor(mail).map((address) => ({ address })),
       },
       ...(replyTo.length ? { replyTo: replyTo.map((address) => ({ address })) } : {}),
-    })
-  );
+    }));
 
   if (!res.ok) {
     return { ok: false, error: `ACS ${res.status}: ${(await res.text()).slice(0, 300)}` };

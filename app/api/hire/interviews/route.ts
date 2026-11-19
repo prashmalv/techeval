@@ -11,6 +11,9 @@ import {
 } from "@/lib/tokens";
 import { apiError, notFound, paginationSchema } from "@/lib/api";
 
+// Sending waits out email throttling, so a batch can take a while.
+export const maxDuration = 300;
+
 const scheduleSchema = z.object({
   roundId: z.string().min(1, "Pick a round"),
   applicantIds: z.array(z.string().min(1)).min(1, "Pick at least one applicant").max(50),

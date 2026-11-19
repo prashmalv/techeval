@@ -6,6 +6,9 @@ import { sendInterviewInvite } from "@/lib/email/interview";
 import { generateToken, interviewJoinUrl } from "@/lib/tokens";
 import { apiError, notFound } from "@/lib/api";
 
+// Sending waits out email throttling, so a batch can take a while.
+export const maxDuration = 300;
+
 const schema = z.object({
   /** Push the expiry out and mint a fresh token — used when a link has lapsed. */
   extendHours: z.coerce.number().int().min(1).max(720).optional(),
