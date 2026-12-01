@@ -6,11 +6,18 @@
  * the password.
  *
  *   PARTNER_EMAIL=partners@rightleft.ai PARTNER_PASSWORD='…' npx tsx prisma/partner-demo.ts
+ *
+ * The demo org gets a capped allowance (PARTNER_CREDITS, default 9 ≈ USD 10 at
+ * the Basic pack rate of ₹99/credit), not unlimited credits, so partner demos
+ * cannot run up Azure costs. Re-running tops the balance back up to that amount.
  */
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 
 const prisma = new PrismaClient();
+
+/** USD 10 ≈ ₹880 ≈ 9 credits (₹99 each) ≈ 2 h of AI interviews. */
+const PARTNER_CREDITS = Number(process.env.PARTNER_CREDITS) || 9;
 
 async function main() {
   const email = (process.env.PARTNER_EMAIL || "partners@rightleft.ai").toLowerCase();
@@ -30,8 +37,34 @@ async function main() {
   const org =
     (await prisma.organization.findUnique({ where: { slug } })) ??
     (await prisma.organization.create({
-      data: { name: "RLAI Partner Demo", slug, createdById: user.id, billingEmail: email, unlimitedCredits: true },
+      data: { name: "RLAI Partner Demo", slug, createdById: user.id, billingEmail: email },
     }));
+
+  // Capped allowance: switch off unlimited and top the balance up to the cap.
+  const current = await prisma.organization.update({
+    where: { id: org.id },
+    data: { unlimitedCredits: false },
+    select: { creditBalance: true },
+  });
+  const topUp = Math.round((PARTNER_CREDITS - current.creditBalance) * 100) / 100;
+  if (topUp !== 0) {
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.organization.update({
+        where: { id: org.id },
+        data: { creditBalance: { increment: topUp } },
+        select: { creditBalance: true },
+      });
+      await tx.creditLedger.create({
+        data: {
+          orgId: org.id,
+          delta: topUp,
+          balanceAfter: updated.creditBalance,
+          reason: "ADJUSTMENT",
+          note: `Partner demo allowance set to ${PARTNER_CREDITS} credits (~USD 10)`,
+        },
+      });
+    });
+  }
 
   await prisma.membership.upsert({
     where: { orgId_userId: { orgId: org.id, userId: user.id } },
@@ -46,7 +79,13 @@ async function main() {
   });
   for (const i of source?.aiInterviewers ?? []) {
     const exists = await prisma.aIInterviewer.findFirst({ where: { orgId: org.id, name: i.name } });
-    if (exists) continue;
+    if (exists) {
+      // Keep portraits in step with the owner's org.
+      if (exists.avatarUrl !== i.avatarUrl) {
+        await prisma.aIInterviewer.update({ where: { id: exists.id }, data: { avatarUrl: i.avatarUrl } });
+      }
+      continue;
+    }
     await prisma.aIInterviewer.create({
       data: {
         orgId: org.id,
@@ -64,7 +103,11 @@ async function main() {
   }
 
   const count = await prisma.aIInterviewer.count({ where: { orgId: org.id } });
-  console.log(`✅ ${email} → owner of "${org.name}" (${count} AI interviewers, unlimited credits)`);
+  const { creditBalance } = await prisma.organization.findUniqueOrThrow({
+    where: { id: org.id },
+    select: { creditBalance: true },
+  });
+  console.log(`✅ ${email} → owner of "${org.name}" (${count} AI interviewers, ${creditBalance} credits)`);
 }
 
 main()
